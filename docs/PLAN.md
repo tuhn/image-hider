@@ -131,6 +131,18 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
   - B9 confirmed: under `background-size: 0 0 !important`, computed `background-image` stays the page's `url(...)`,
     a class toggle reads `none` then `url(...)` again, and the area renders as background colour.
 
+- 2026-12-01, Phase 3 (bundled Chromium 159, headless, CDP `Extensions.triggerAction` clicks):
+  - **B3 main approach holds.** `chrome.storage.session.get(keys, cb)` followed by `permissions.request` inside `cb`
+    still has the gesture: on a granted host `request` resolves `true` without a prompt, also on a cold service worker
+    started by the click. SPEC 3.1 fallback not needed.
+  - Test host access: the temp manifest copy needs **both** `http://*.test/*` and `https://*.test/*`; the extension
+    requests both schemes and an ungranted half would open a prompt. `extension/` is untouched (`tests/unit/ship.test.js`).
+  - Denied path: tests replace `chrome.permissions.request` in the SW (resolve `false` or reject); assignment works.
+  - SW stop: CDP `Target.closeTarget` stops it (target disappears), but Playwright emits neither the old Worker's `close`
+    nor a `serviceworker` event for the restarted worker. Tests then evaluate in the SW through CDP `Target.attachToTarget`.
+- 2026-12-01, environment update: E2E runs from the agent through the desktop app's Terminal panel (the owner's
+  PowerShell), not through the agent's Bash.
+
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
 - Before Phase 6: owner writes the intro text inside the markers (B32), and chooses a license.
