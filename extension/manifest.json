@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Image Hider",
+  "version": "0.1.0",
+  "description": "Click the toolbar icon to paint every image on the current tab solid gray. Click again to show them.",
+  "minimum_chrome_version": "102",
+  "permissions": ["storage", "scripting", "activeTab"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Click to hide images",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  }
+}

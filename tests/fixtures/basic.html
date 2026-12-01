@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider fixture: basic</title>
+<!--
+  One element per row of SPEC section 4, plus controls that must stay untouched (SPEC 9.1).
+  data-expect="hidden": must turn #808080 when ON. data-expect="shown": must not change.
+  Colours are far from #808080 so pixel checks are unambiguous. YouTube and Maps iframes are
+  stubbed by the E2E helper (context.route); served manually they load the real sites.
+-->
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .grid { display: grid; grid-template-columns: repeat(4, 200px); gap: 16px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: #444; }
+  .box { width: 200px; height: 100px; }
+  .bg-url { background: url("assets/bg.png") no-repeat center / cover; }
+  .bg-image-set { background-image: image-set(url("assets/bg.png") 1x, url("assets/checker-2x.png") 2x); background-size: cover; }
+  .bg-data { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Crect width='10' height='10' fill='%23e01e5a'/%3E%3C/svg%3E"); }
+  .bg-multi { background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.2)), url("assets/bg.png"); background-size: cover; }
+  .pseudo-before, .pseudo-after { position: relative; background: #f4f4f4; }
+  .pseudo-before::before, .pseudo-after::after {
+    content: ""; position: absolute; top: 10px; width: 80px; height: 80px;
+    background: url("assets/pseudo.png") no-repeat;
+  }
+  .pseudo-before::before { left: 10px; }
+  .pseudo-after::after { right: 10px; }
+  .gradient { background: linear-gradient(90deg, #ff0080, #00c0ff); }
+  .radial { background-image: radial-gradient(circle, #ffd400, #008a3e); }
+  iframe { border: 0; width: 200px; height: 120px; }
+  img, video, input[type=image], svg { display: block; }
+</style>
+</head>
+<body>
+<h1>Image Hider fixture: basic</h1>
+<div class="grid">
+
+  <!-- Row 1: <img>, <img> inside <picture>, <input type=image>, SVG <image> -->
+  <figure>
+    <img id="img-plain" data-expect="hidden" src="assets/checker.png" width="160" height="120" alt="checkerboard">
+    <figcaption>img</figcaption>
+  </figure>
+  <figure>
+    <img id="img-srcset" data-expect="hidden" src="assets/checker.png" srcset="assets/checker.png 1x, assets/checker-2x.png 2x" width="160" height="120" alt="checkerboard srcset">
+    <figcaption>img srcset</figcaption>
+  </figure>
+  <figure>
+    <picture id="picture" data-expect="untouched-wrapper">
+      <source srcset="assets/green.png" type="image/png">
+      <img id="img-picture" data-expect="hidden" src="assets/checker.png" width="160" height="120" alt="picture">
+    </picture>
+    <figcaption>picture / source srcset</figcaption>
+  </figure>
+  <figure>
+    <img id="img-transparent" data-expect="hidden" src="assets/transparent.png" width="120" height="120" alt="transparent png">
+    <figcaption>transparent PNG</figcaption>
+  </figure>
+  <figure>
+    <input id="input-image" data-expect="hidden" type="image" src="assets/checker.png" width="160" height="120" alt="image button">
+    <figcaption>input type=image</figcaption>
+  </figure>
+  <figure>
+    <svg id="svg" width="160" height="120" viewBox="0 0 160 120" role="img" aria-label="svg image">
+      <image id="svg-image" data-expect="hidden" href="assets/checker.png" x="0" y="0" width="160" height="120"/>
+    </svg>
+    <figcaption>SVG image</figcaption>
+  </figure>
+
+  <!-- Row 2: <video> with poster -->
+  <figure>
+    <video id="video-poster" data-expect="hidden" poster="assets/poster.png" width="200" height="112" muted playsinline preload="none"></video>
+    <figcaption>video poster</figcaption>
+  </figure>
+
+  <!-- Row 3: CSS background-image: url(), image-set(), data: URL, multiple layers, ::before, ::after -->
+  <figure>
+    <div id="bg-url" data-expect="hidden" class="box bg-url"></div>
+    <figcaption>background url()</figcaption>
+  </figure>
+  <figure>
+    <div id="bg-image-set" data-expect="hidden" class="box bg-image-set"></div>
+    <figcaption>background image-set()</figcaption>
+  </figure>
+  <figure>
+    <div id="bg-data" data-expect="hidden" class="box bg-data"></div>
+    <figcaption>background data: URL</figcaption>
+  </figure>
+  <figure>
+    <div id="bg-multi" data-expect="hidden" class="box bg-multi"></div>
+    <figcaption>gradient + url() layers</figcaption>
+  </figure>
+  <figure>
+    <div id="bg-inline" data-expect="hidden" class="box" style="background-image: url('assets/bg.png')"></div>
+    <figcaption>inline style url()</figcaption>
+  </figure>
+  <figure>
+    <div id="pseudo-before" data-expect="hidden-before" class="box pseudo-before"></div>
+    <figcaption>::before background</figcaption>
+  </figure>
+  <figure>
+    <div id="pseudo-after" data-expect="hidden-after" class="box pseudo-after"></div>
+    <figcaption>::after background</figcaption>
+  </figure>
+
+  <!-- Must stay untouched: pure gradients -->
+  <figure>
+    <div id="gradient" data-expect="shown" class="box gradient"></div>
+    <figcaption>linear gradient (shown)</figcaption>
+  </figure>
+  <figure>
+    <div id="gradient-radial" data-expect="shown" class="box radial"></div>
+    <figcaption>radial gradient (shown)</figcaption>
+  </figure>
+
+  <!-- Row 4: media-host iframe vs non-media iframe -->
+  <figure>
+    <iframe id="iframe-youtube" data-expect="hidden" src="https://www.youtube.com/embed/aqz-KE-bpKQ" title="YouTube" allow="encrypted-media"></iframe>
+    <figcaption>YouTube iframe</figcaption>
+  </figure>
+  <figure>
+    <iframe id="iframe-youtube-nocookie" data-expect="hidden" src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ" title="YouTube nocookie"></iframe>
+    <figcaption>YouTube nocookie iframe</figcaption>
+  </figure>
+  <figure>
+    <iframe id="iframe-maps" data-expect="shown" src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2482.5!2d-0.1276!3d51.5072!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1" title="Google Maps"></iframe>
+    <figcaption>Google Maps iframe (shown)</figcaption>
+  </figure>
+
+</div>
+</body>
+</html>
