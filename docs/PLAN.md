@@ -87,6 +87,23 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
 ### B.4 Decision log
 - 2026-12-01: owner chose gray for B1 and approved every other proposed resolution in B.1 to B.3 as written.
 - Decided by evidence in a later phase, as already approved: B2 (Phase 1 probe confirms the rejection), B3 (Phase 3 gesture probe picks the main approach or the fallback), B4/B9 (Phase 2 measures adopted sheet vs USER-origin `insertCSS`). Results are recorded here; a result that forces anything outside the approved options goes back to the owner.
+- 2026-12-01, Phase 1 probes (`tests/e2e/probes.spec.js`, bundled Chromium 159.0.8154.6, headless, extension copy without
+  `host_permissions`). Executed, no longer [src]/[inf]:
+  - **B2 confirmed.** Inside a CDP-triggered action click, `permissions.request({origins: ['*://a.test/*']})` rejects with
+    "Only permissions specified in the manifest may be requested." The split pair `http://a.test/*` + `https://a.test/*`
+    is accepted and stays pending (prompt shown). Without a gesture both reject with "This function must be called during
+    a user gesture", so the gesture check runs before the manifest check. `contains` returns `false` for both forms.
+  - **CDP click works (PLAN D first choice).** `Extensions.triggerAction({id, targetId})` succeeds only on a browser-level
+    CDP session (page session: "Method not allowed"), only with a target of type `tab` (`Target.getTargets` needs
+    `filter: [{type: 'tab'}]`; a `page` target gives "Action can only be triggered on a tab target"), and needs launch
+    flags `--enable-unsafe-extension-debugging` and `--remote-debugging-port=0` (endpoint from `DevToolsActivePort` in the
+    profile dir). `action.onClicked` fires with `tab.url` set, `activeTab` is granted (`executeScript` on the tab succeeds
+    without host access), and `permissions.request` sees a live gesture.
+  - Consequence for Phase 3: the split-origin request opens a real prompt that tests cannot answer, so granted-path tests
+    rely on the test-copy `host_permissions` (request expected to resolve `true` without a prompt: verify in Phase 3) and
+    the denied path stubs `request`. The CDP click can drive the B3 gesture probe directly. Nothing here leaves the approved options.
+- 2026-12-01, environment: Playwright Chromium cannot be launched from the agent's shell on the owner's machine
+  (`spawn UNKNOWN`); E2E and probes are run by the owner in PowerShell and the output is pasted back.
 
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
@@ -115,7 +132,7 @@ hostname and scriptable checks, origin patterns, reconcile decision table, toggl
 **Playwright E2E (bundled Chromium, persistent context, one worker):**
 - Hosts `a.test` / `b.test` through `--host-resolver-rules` to the fixture server. YouTube and Maps iframes are stubbed with `context.route`; no real network.
 - Host access: the helper copies `extension/` to a temp dir and adds `host_permissions: ["http://*.test/*"]` there. `extension/` is never modified, so nothing test-only can ship; the package test also asserts the manifest has no `host_permissions`.
-- Click, first choice: CDP `Extensions.triggerAction` (exists in the protocol; executes a user action, so a real gesture and `activeTab` are expected). Its launch-flag requirement is unverified: Phase 1 probe.
+- Click, first choice: CDP `Extensions.triggerAction` on a browser-level session with a `tab` target. Verified in the Phase 1 probe: gesture and `activeTab` are real; flags and details in B.4.
 - Click, fallback: `chrome.action.onClicked.dispatch(tab)` in the SW with `chrome.permissions.request` stubbed from the test. Does not prove gesture or `activeTab`.
 - Denied path: stub `request` to false. SW restart: stop the worker through CDP, then click. Discard: `chrome.tabs.discard` exercises `onReplaced`.
 - Pixels: region screenshots decoded with `pngjs` (devDependency). Geometry: every element's `getBoundingClientRect`.
