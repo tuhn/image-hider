@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider fixture: dynamic</title>
+<!--
+  SPEC 9.6: content that appears or changes after load.
+  - #late: an <img> and a background div appended 1 s after window load.
+  - #toggle-class / #toggle-style: background image added and removed by class and by inline style (tests drive it).
+  - below the fold: native lazy <img>, a JS lazy-loader (data-src -> src) and a lazy background class.
+-->
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.4 system-ui, sans-serif; background: #fff; }
+  .box { width: 200px; height: 100px; background-color: #f4f4f4; }
+  .bg { background-image: url("assets/bg.png"); background-size: cover; }
+  .has-bg { background-image: url("assets/bg.png"); background-size: cover; }
+  .lazy-bg.loaded { background-image: url("assets/bg.png?lazy"); background-size: cover; }
+  img { display: block; }
+  .spacer { height: 2400px; }
+</style>
+</head>
+<body>
+<h1>dynamic</h1>
+<div id="late"></div>
+<div id="toggle-class" class="box"></div>
+<div id="toggle-style" class="box" style="margin-top: 8px"></div>
+<div class="spacer"></div>
+<img id="lazy-native" loading="lazy" src="assets/checker.png?native" width="160" height="120" alt="">
+<img id="lazy-js" data-src="assets/checker.png?js" width="160" height="120" alt="">
+<div id="lazy-bg" class="box lazy-bg"></div>
+<div class="spacer"></div>
+<script>
+  addEventListener('load', () => {
+    setTimeout(() => {
+      const img = document.createElement('img');
+      img.id = 'late-img';
+      img.src = 'assets/checker.png?late';
+      img.width = 160;
+      img.height = 120;
+      const bg = document.createElement('div');
+      bg.id = 'late-bg';
+      bg.className = 'box bg';
+      document.getElementById('late').append(img, bg);
+    }, 1000);
+  });
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      if (e.target.dataset.src) e.target.src = e.target.dataset.src;
+      else e.target.classList.add('loaded');
+      io.unobserve(e.target);
+    }
+  });
+  io.observe(document.getElementById('lazy-js'));
+  io.observe(document.getElementById('lazy-bg'));
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider fixture: shadow</title>
+<!--
+  SPEC 4 (B4): media and backgrounds inside open shadow roots, one nested.
+  #outer's shadow root: #s-img, #s-bg (background url), #s-before (::before background), #s-gradient (shown),
+  and #inner with its own shadow root holding #n-img and #n-bg.
+-->
+<style>
+  body { margin: 0; padding: 16px; background: #fff; }
+</style>
+</head>
+<body>
+<div id="outer"></div>
+<script>
+  const css = `
+    :host { display: block; }
+    img { display: block; }
+    .box { width: 200px; height: 100px; margin: 8px 0; background-color: #f4f4f4; }
+    .bg { background: url("assets/bg.png") center / cover; }
+    .before { position: relative; }
+    .before::before { content: ""; position: absolute; left: 10px; top: 10px; width: 80px; height: 80px;
+      background: url("assets/pseudo.png") no-repeat; }
+    .gradient { background: linear-gradient(90deg, #ff0080, #00c0ff); }
+  `;
+  const outer = document.getElementById('outer').attachShadow({ mode: 'open' });
+  outer.innerHTML = `<style>${css}</style>
+    <img id="s-img" src="assets/checker.png" width="160" height="120" alt="">
+    <div id="s-bg" class="box bg"></div>
+    <div id="s-before" class="box before"></div>
+    <div id="s-gradient" class="box gradient"></div>
+    <div id="inner"></div>`;
+  const inner = outer.getElementById('inner').attachShadow({ mode: 'open' });
+  inner.innerHTML = `<style>${css}</style>
+    <img id="n-img" src="assets/checker.png" width="160" height="120" alt="">
+    <div id="n-bg" class="box bg"></div>`;
+</script>
+</body>
+</html>

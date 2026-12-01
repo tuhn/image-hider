@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider fixture: video</title>
+<!--
+  SPEC 4 video row and 9.7. Each <video> plays a canvas captureStream (no media files, works without codecs).
+  #v-playing starts playing on load. #v-paused and #v-later stay paused; tests start #v-later while hidden.
+  #v-fight fights back (calls play() on every pause) once window.fight() is called.
+  #host has an open shadow root with #v-shadow, also playing on load.
+-->
+<style>
+  body { margin: 0; padding: 16px; background: #fff; }
+  video { display: block; width: 160px; height: 90px; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<video id="v-playing" muted playsinline></video>
+<video id="v-paused" muted playsinline></video>
+<video id="v-later" muted playsinline></video>
+<video id="v-fight" muted playsinline></video>
+<div id="host"></div>
+<script>
+  function stream(hue) {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 90;
+    const ctx = c.getContext('2d');
+    let h = hue;
+    (function draw() {
+      ctx.fillStyle = `hsl(${(h += 2) % 360} 80% 50%)`;
+      ctx.fillRect(0, 0, 160, 90);
+      requestAnimationFrame(draw);
+    })();
+    return c.captureStream(30);
+  }
+  const shadow = document.getElementById('host').attachShadow({ mode: 'open' });
+  shadow.innerHTML = '<style>video{display:block;width:160px;height:90px}</style><video id="v-shadow" muted playsinline></video>';
+  const all = [...document.querySelectorAll('video'), shadow.getElementById('v-shadow')];
+  all.forEach((v, i) => {
+    v.srcObject = stream(i * 70);
+  });
+  document.getElementById('v-playing').play();
+  shadow.getElementById('v-shadow').play();
+
+  window.pauses = 0;
+  window.fight = () => {
+    const v = document.getElementById('v-fight');
+    v.addEventListener('pause', () => {
+      window.pauses++;
+      v.play().catch(() => {});
+    });
+    return v.play();
+  };
+</script>
+</body>
+</html>

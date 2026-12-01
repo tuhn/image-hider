@@ -227,3 +227,29 @@ export const test = base.extend({
   serviceWorker: async ({ extension }, use) => use(extension.serviceWorker),
   extensionId: async ({ extension }, use) => use(extension.extensionId),
 });
+
+export const badges = {
+  hidden: (hostname) => ({ text: 'ON', title: `Images hidden on ${hostname}. Click to show` }),
+  shown: { text: '', title: 'Click to hide images' },
+};
+
+/** On a granted host the registered script applies at document_start and restores after `hello` says shown. */
+export async function gotoShown(page, hider, url) {
+  await page.goto(url);
+  await expect.poll(() => hider.attr(page), { message: `shown after hello on ${url}` }).toBeNull();
+}
+
+/** Clicks ON from a shown page and waits for the badge. */
+export async function turnOn(page, hider) {
+  const tabId = await hider.tabId(page);
+  await hider.click(page);
+  await expect.poll(() => hider.badge(tabId)).toEqual(badges.hidden(new URL(page.url()).hostname));
+  return tabId;
+}
+
+/** Clicks OFF from a hidden page and waits for the badge. */
+export async function turnOff(page, hider) {
+  const tabId = await hider.tabId(page);
+  await hider.click(page);
+  await expect.poll(() => hider.badge(tabId)).toEqual(badges.shown);
+}

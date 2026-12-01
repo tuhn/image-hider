@@ -1,5 +1,6 @@
-// Minimal RGBA PNG encoder (dev-only, no dependencies). Used by make-icons and make-fixture-images.
-import { deflateSync } from 'node:zlib';
+// Minimal PNG encoder and decoder (dev-only, no dependencies). Encoder: make-icons, make-fixture-images.
+// Decoder: E2E pixel checks on Playwright screenshots.
+import { deflateSync, inflateSync } from 'node:zlib';
 
 const CRC_TABLE = new Uint32Array(256).map((_, n) => {
   let c = n;
@@ -52,4 +53,74 @@ export function encodePng(width, height, pixel) {
     chunk('IDAT', deflateSync(raw, { level: 9 })),
     chunk('IEND', Buffer.alloc(0)),
   ]);
+}
+
+function paeth(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+}
+
+/**
+ * Minimal PNG decoder for 8-bit RGB/RGBA, non-interlaced (what Playwright screenshots produce).
+ * @param {Buffer} png
+ * @returns {{ width: number, height: number, data: Uint8Array }} RGBA, row-major
+ */
+export function decodePng(png) {
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let colorType = 0;
+  const idat = [];
+  while (pos < png.length) {
+    const len = png.readUInt32BE(pos);
+    const type = png.toString('ascii', pos + 4, pos + 8);
+    const data = png.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      colorType = data[9];
+      if (data[8] !== 8 || data[12] !== 0 || (colorType !== 2 && colorType !== 6)) {
+        throw new Error(`unsupported PNG: depth ${data[8]}, colour type ${colorType}, interlace ${data[12]}`);
+      }
+    } else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    pos += 12 + len;
+  }
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idat));
+  const px = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const src = y * (stride + 1) + 1;
+    const row = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[src + i];
+      const a = i >= bpp ? px[row + i - bpp] : 0;
+      const b = y > 0 ? px[row - stride + i] : 0;
+      const c = i >= bpp && y > 0 ? px[row - stride + i - bpp] : 0;
+      let v;
+      switch (filter) {
+        case 0: v = x; break;
+        case 1: v = x + a; break;
+        case 2: v = x + b; break;
+        case 3: v = x + ((a + b) >> 1); break;
+        case 4: v = x + paeth(a, b, c); break;
+        default: throw new Error(`bad PNG filter ${filter}`);
+      }
+      px[row + i] = v & 0xff;
+    }
+  }
+  if (bpp === 4) return { width, height, data: px };
+  const rgba = new Uint8Array(width * height * 4);
+  for (let i = 0, j = 0; i < px.length; i += 3, j += 4) {
+    rgba[j] = px[i];
+    rgba[j + 1] = px[i + 1];
+    rgba[j + 2] = px[i + 2];
+    rgba[j + 3] = 255;
+  }
+  return { width, height, data: rgba };
 }

@@ -20,9 +20,9 @@ test('registration fields per SPEC 6', () => {
   });
 });
 
-test('content files exist and hider.js is last', () => {
+test('content files exist, classic lib scripts and CSS text first, hider.js last', () => {
   for (const f of CONTENT_FILES) assert.ok(existsSync(join(extDir, f)), f);
-  assert.equal(CONTENT_FILES.at(-1), 'content/hider.js');
+  assert.deepEqual(CONTENT_FILES, ['lib/media-hosts.js', 'lib/css-image.js', 'content/hider-css.js', 'content/hider.js']);
 });
 
 test('reconcileAction decision table', () => {
