@@ -30,7 +30,7 @@ export default [
   },
   // Content scripts and the content-side lib files: classic scripts (SPEC 4, CLAUDE.md layout).
   {
-    files: ['extension/content/**/*.js'],
+    files: ['extension/content/**/*.js', 'extension/lib/media-hosts.js', 'extension/lib/css-image.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',
