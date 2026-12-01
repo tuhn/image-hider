@@ -152,7 +152,8 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 - SVG `<image>` transparent areas stay transparent.
 - `filter` creates a stacking context, so paint order of overlapping content can change (layout does not).
 - Small `data:` URL icons (select arrows, checkboxes) are hidden as gray squares.
-- Gradient backgrounds blink out briefly while a hidden page reloads.
+- Gradient backgrounds blink out briefly while a hidden page reloads, and when hiding is turned on (the section 5
+  blanket rule also covers the first scan after a click, so no background image shows before it is marked).
 - On hosts the user has granted, a page that is shown still loads hidden for a moment: images and videos are gray and
   CSS backgrounds blank for about 1 to 3 frames (up to ~80 ms when the service worker was asleep), then appear (section 5).
 - First click on each new hostname shows a permission prompt (consequence of optional host permissions).

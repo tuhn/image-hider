@@ -143,6 +143,20 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
 - 2026-12-01, environment update: E2E runs from the agent through the desktop app's Terminal panel (the owner's
   PowerShell), not through the agent's Bash.
 
+- 2026-12-01, Phase 4 (bundled Chromium 159, headless):
+  - Engine: `content/hider.js` + `content/hider-css.js` (main sheet and SPEC 5 blanket sheet, adopted per tree),
+    classic `lib/media-hosts.js` and `lib/css-image.js`. Scan chunks of 10 ms under `requestIdleCallback`
+    (timeout 200 ms), reads first and writes marks after each chunk (no style thrash). The blanket is also used
+    after a click until the first full scan ends (SPEC 11 updated). `hider.css` in PROMPT is `hider-css.js` (B4).
+  - Pixels: E2E decodes screenshots with `scripts/png.mjs` (no `pngjs` needed). Videos use canvas `captureStream`.
+  - SPEC 8, `tests/e2e/perf.spec.js`, generated page with 5,000 body elements (1,000 img, 1,500 url() backgrounds,
+    500 `::before`, 500 gradients). CDP trace, extension time per main-thread task:
+
+    | Path | Tasks | Max per task | Extension total | Full apply (first to last task) | Tasks > 50 ms |
+    |---|---|---|---|---|---|
+    | Click on loaded page | 4 | 11.4 ms | 26.2 ms | 69.7 ms | 0 |
+    | Reload while hidden | 11 | 11.1 ms | 49.8 ms | 214 ms after DOMContentLoaded (incl. window-load rescan) | 0 |
+
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
 - Before Phase 6: owner writes the intro text inside the markers (B32), and chooses a license.
