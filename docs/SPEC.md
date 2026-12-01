@@ -1,118 +1,165 @@
 # SPEC: Image Hider
 
-Status: v1 draft. Owner: Tu. Changes to this file need owner approval.
+Status: v1, approved 2026-12-01. Owner: Tu. Changes to this file need owner approval.
+Rationale for decisions marked (Bn) is in [PLAN.md](PLAN.md) section B.
 
 ## 1. Goal
 One click on the toolbar icon toggles "hide images" for the current tab and current hostname.
-Hidden media is painted solid gray in place. Layout (size, position, flow) does not change.
+Hidden media is painted solid gray (`#808080`) in place. Layout (size, position, flow) does not change.
 
 Non-goals (v1): popup UI, options page, per-element reveal, sync across devices, Firefox/Safari,
 blocking network downloads of images (images still load, they are only covered).
 
 ## 2. Terms
 - **Hostname**: `new URL(tab.url).hostname`, exact match. `a.example.com` and `example.com` are different.
-- **State key**: `${tabId}|${hostname}`. Value `true` = hidden. Absent = shown.
-- **Scriptable URL**: `http:` or `https:`, excluding the Chrome Web Store domains. Everything else is non-scriptable.
+  Ports and http/https share one hostname state (`localhost:3000` and `localhost:8080` are the same).
+- **State key**: `${tabId}|${hostname}`, one top-level `storage.session` entry per key. Value `true` = hidden. Absent = shown.
+- **Page-only marker**: `page-only|${tabId}`, set by the deny path (3.1). Never used to re-apply hiding.
+- **Scriptable URL**: `http:` or `https:`, excluding `chromewebstore.google.com` and `chrome.google.com/webstore*`.
+  An undefined `tab.url` and everything else is non-scriptable. A failed injection on a scriptable URL
+  (error page, PDF viewer, policy-blocked host) is treated as non-scriptable.
+- **Origins of a hostname**: `["http://<hostname>/*", "https://<hostname>/*"]`. Never `*://<hostname>/*`:
+  Chrome rejects it against the two separate optional patterns in section 6 (B2).
 
 ## 3. User flows
-### 3.1 Toggle ON (icon click, state currently shown)
-1. URL not scriptable: no-op, badge text `-` for 2 s, title "Image Hider is not available on this page".
-2. Check `chrome.permissions.contains({origins: ["*://<hostname>/*"]})`.
-3. If not granted: call `chrome.permissions.request` for that origin (first await in the handler).
-   - Granted: continue at step 4.
-   - Denied: apply hiding to the current page only via `activeTab` + `scripting.executeScript`.
-     Do not persist state. Badge `ON`, title "Hidden for this page only (no site access, will not survive reload)".
-4. Persist state key. Ensure the dynamic content script registration includes this origin.
-5. Inject content script into the current tab now (it was not loaded before the grant) and apply hiding.
-6. Badge `ON` for this tab, title "Images hidden on <hostname>. Click to show".
+### 3.1 Toggle (icon click)
+The handler must call `chrome.permissions.request` inside the click gesture. The gesture survives exactly one
+extension-API callback, so the only async step allowed before `request` is one callback-form read (B3):
+`chrome.storage.session.get(keys, cb)` reading the state key and page-only marker, then decide in `cb`.
+No `permissions.contains` (`request` resolves `true` without a prompt when already granted).
+
+Toggle direction: hidden if the state key or page-only marker is set, or the content script reports hidden.
+
+ON (currently shown):
+1. URL not scriptable: no-op, badge `-` and title "Image Hider is not available on this page" for 2 s, then clear both.
+2. `permissions.request({origins})` for the hostname. A rejection counts as denied.
+3. After it resolves, re-read the tab. If it closed or its hostname changed, stop without injecting or persisting.
+4. Granted: persist the state key, reconcile the registration (section 6), inject into the current tab now
+   (`injectImmediately: true`) and apply. Badge `ON`, title "Images hidden on <hostname>. Click to show".
+5. Denied: hide the current page only via `activeTab` + `scripting.executeScript`. Set the page-only marker, not the state key.
+   Badge `ON`, title "Hidden for this page only (no site access, will not survive reload)".
+
+If the Phase 3 probe shows the gesture does not survive the callback, the fallback is: call `request` first, then
+read state. Consequence: turning OFF a page-only page shows the permission prompt again (add to section 11).
 
 ### 3.2 Toggle OFF
-Remove state key, tell the content script to restore, clear badge, title "Click to hide images".
+Remove the state key and page-only marker, tell the content script to restore, clear badge, title "Click to hide images".
 Do not revoke the host permission.
 
 ### 3.3 Reload / navigation in the same tab
 - Reload or same-hostname navigation: state persists, hiding re-applied automatically.
 - Navigate to a different hostname: that hostname's own key decides (default shown).
   Returning to a previously hidden hostname in the same tab hides again.
+- Any new document removes the page-only marker (it reports in via `hello`, or `tabs.onUpdated` status `loading`).
 - SPA route changes (pushState): no state change, new DOM nodes handled by the observer.
 - Back/forward cache restore (`pageshow` with `persisted`): re-query state and re-apply/restore.
 
-### 3.4 Tab lifecycle
+### 3.4 Tab and extension lifecycle
 - Tab closed: delete all keys for that tabId (`tabs.onRemoved`).
-- Tab replaced (prerender/discard, `tabs.onReplaced`): move keys to the new tabId.
-- Browser restart: `storage.session` is cleared, everything starts shown. This is intended.
+- Tab replaced (prerender/discard, `tabs.onReplaced(addedTabId, removedTabId)`): move keys to the new tabId.
+- Duplicated or reopened tab: new tabId, starts shown.
+- Host permission removed (`permissions.onRemoved`): delete that hostname's keys, tell its tabs to restore, clear badges, reconcile.
+- Browser restart, extension reload, update or disable: `storage.session` is cleared, everything starts shown. This is intended.
+  Pages still hidden by an orphaned content script are taken over by the next injection (section 4) and toggle OFF on the next click.
 
 ## 4. What gets hidden and how
-Content script sets `data-image-hider="on"` on `<html>`. One injected stylesheet does the visual work.
+Content script sets `data-image-hider="on"` on `<html>` and adds one constructable stylesheet to
+`document.adoptedStyleSheets` and to every open shadow root (B4). It is removed on OFF and re-asserted on each scan
+if the page replaced the array. Selectors use raised specificity; the sheet still loses to a page's inline `!important`.
+CSS text lives in `extension/content/hider-css.js`.
+
+Gray = `#808080`. "Gray filter" = `filter: brightness(0) invert(0.502) !important; background-color: #808080 !important`
+(transparent areas also become gray). All targets get `transition: none !important` while hidden.
 
 | Target | Selector / detection | Technique |
 |---|---|---|
-| `<img>`, `<picture>`, `<input type=image>`, SVG `<image>` | CSS selector | `filter: brightness(0) invert(1) !important; background-color:#fff !important` (transparent areas also become gray) |
-| `<video>` incl. `poster` | CSS selector | Same filter. Plus: pause playing videos, mark `data-ih-paused`; on show resume only marked ones (`play()` rejection ignored). While hidden, any `play` event (capture phase on document) on a video pauses it and marks it. |
-| CSS `background-image` with `url()` or `image-set()` containing url, on elements and `::before`/`::after` | JS scan via `getComputedStyle`; mark `data-ih-bg`, `data-ih-bg-before`, `data-ih-bg-after` | `background-image: none !important; background-color:#fff !important` for the marked element/pseudo. Pure gradients are not touched. |
-| `<iframe>` from media hosts | `src` hostname in allowlist in `extension/lib/media-hosts.js` (YouTube incl. nocookie, Vimeo player, Dailymotion, Facebook video plugin, TikTok embed, Twitch player/clips, Spotify embed, Instagram embed) | Same filter on the iframe element. Non-media iframes (maps, payments, forms, chat) untouched. |
+| `<img>` (incl. inside `<picture>`), `<input type=image>`, SVG `<image>` | CSS selector. `<picture>` itself is not styled: `filter` would make it a containing block and move positioned children (B5) | Gray filter. On SVG `<image>`, `background-color` has no effect, so transparent areas stay transparent (B6) |
+| `<video>` incl. `poster` | CSS selector | Gray filter. Pause playing videos, mark `data-ih-paused`; on show resume only marked ones (`play()` rejection ignored). While hidden, a `play` event (capture phase, on document and each open shadow root) pauses the video and marks it. At most 5 pauses per second per video, then stop fighting the page. |
+| CSS `background-image` with `url()` or `image-set()` containing url (including `data:` URLs), on elements and `::before`/`::after` | JS scan via `getComputedStyle`; mark `data-ih-bg`, `data-ih-bg-before`, `data-ih-bg-after` | `background-size: 0 0 !important; background-color: #808080 !important` for the marked element/pseudo. Computed `background-image` stays the page's own, so rescans stay correct (B9). Pure gradients are not touched. |
+| `<iframe>` from media hosts | `src` matches an entry (host + optional path prefix) in `extension/lib/media-hosts.js`: YouTube incl. nocookie, Vimeo player, Dailymotion, Facebook video plugin, TikTok embed, Twitch player/clips, Spotify embed, Instagram embed. Mark `data-ih-frame` | Gray filter on the iframe element. Non-media iframes (maps, payments, forms, chat) untouched. |
 
-Dynamic content: one `MutationObserver` on `childList`, `subtree`, and `attributes` (`class`, `style`, `src`).
-Background scans are batched with `requestIdleCallback` (fallback `setTimeout`) and only re-scan changed subtrees.
-Open shadow roots: discovered during scan, same stylesheet attached via `adoptedStyleSheets`.
+Dynamic content: one `MutationObserver` per tree (document and each open shadow root) on `childList`, `subtree`, and
+attributes `class`, `style`, `src`, `srcset`, `poster`. Background rescans: changed subtrees only, plus a full rescan on
+stylesheet `load`, `<style>` change, window `load` and debounced `resize`.
+Scans are batched with `requestIdleCallback` (timeout 200 ms, fallback `setTimeout`), observer callbacks debounced 100 ms.
 
-Restore (OFF) must remove: the html attribute, all `data-ih-*` marks, adopted stylesheets, listeners, observer,
-and resume extension-paused videos. Page must be pixel-identical to a never-hidden load (except video playback position).
+Double injection: one instance per page, kept on `globalThis` with `destroy()`. A new instance (re-injection, or after an
+extension reload left an orphan) destroys the old one first.
+
+Restore (OFF) must remove: the html attribute, all `data-ih-*` marks, adopted stylesheets, listeners, observers,
+and resume extension-paused videos. Page must be pixel-identical to a never-hidden load (except video playback position,
+and page CSS transitions, which may animate once after OFF).
 
 ## 5. Avoiding image flash on reload
 Requirement: on reload of a hidden page, images should not be visibly painted before being covered.
+CSS background images are only known after the scan, so until the first full scan finishes, a blanket
+`background-size: 0 0 !important` applies to all elements and pseudos. Gradients blink out briefly on reload; accepted (B8).
 Implementation is decided by a spike (see PROMPT phase 2):
 - A. Dynamic content script at `document_start` asks the SW for state, then applies. Zero extra permissions. May flash.
 - B. SW applies CSS via `scripting.insertCSS` on `webNavigation.onCommitted`. Needs `webNavigation` permission (extra warning). Requires owner approval.
 - C. Content script at `document_start` applies hide CSS immediately, removes it if SW says shown. Inverts the flash onto non-hidden pages of granted hosts.
-Default: A. Measure with E2E (screenshot at first paint/`DOMContentLoaded`) on a fixture with large images and report before choosing.
+Default: A. Measure with E2E: CDP `Page.startScreencast` frames plus repeated pixel sampling from navigation start,
+with a warm and a stopped service worker, on a fixture with large images. Report frame granularity with the result.
+The spike also compares the adopted stylesheet with SW `insertCSS` (`origin: "USER"`) for section 4.
 
 ## 6. Permissions
 - `permissions`: `storage`, `scripting`, `activeTab`
-- `optional_host_permissions`: `http://*/*`, `https://*/*` (requested per hostname at click time)
+- `optional_host_permissions`: `http://*/*`, `https://*/*` (requested per hostname at click time, as the two origins in section 2)
 - No `content_scripts` in manifest. Use `chrome.scripting.registerContentScripts` / `updateContentScripts`, one registration id `image-hider`, matches = granted origins, `runAt: document_start`, `allFrames: false`, `persistAcrossSessions: true`.
-- Reconcile registration with `chrome.permissions.getAll()` on `onInstalled`, `onStartup`, `permissions.onAdded`, `permissions.onRemoved`.
-- Set `minimum_chrome_version` to the lowest version that supports every API used (verify in Chrome docs, cite it in the commit).
+- Reconcile with `chrome.permissions.getAll()` on `onInstalled`, `onStartup`, `permissions.onAdded`, `permissions.onRemoved` and after a grant.
+  One idempotent `reconcile()` under `navigator.locks`: no origins = unregister; already registered = update; else register.
+- `minimum_chrome_version`: `"102"` (`optional_host_permissions`, `storage.session`, `injectImmediately`). Doc links in PLAN.md section A.
+- Incognito: default (`spanning`), no manifest key.
 
 ## 7. Badge and icon
-- Badge per tab (`setBadgeText({tabId})`): `ON` when hidden, empty when shown. Neutral badge color.
-- Update badge on `tabs.onUpdated` (url/status change) from stored state.
+- Badge per tab (`setBadgeText({tabId})`): `ON` when hidden, empty when shown. Badge color `#5f6368`.
+- Chrome clears per-tab badge values on cross-document navigation, so set the badge again on the content script `hello`
+  and on `tabs.onUpdated` (url/status change) from stored state and the page-only marker.
 - Icons 16, 32, 48, 128 PNG. Placeholder icons generated by `scripts/make-icons.mjs` (no deps); owner replaces before publishing.
 
 ## 8. Performance
 - Applying on a 5,000-element fixture: main thread blocking under 50 ms per chunk, full apply under 500 ms.
-- No continuous polling. Observer callbacks debounced.
-- Content script must not throw on any page; wrap entry points and log with a `[image-hider]` prefix only in dev.
+- No continuous polling. Observer callbacks debounced (section 4).
+- Content script must not throw on any page; wrap entry points. Log with a `[image-hider]` prefix only in dev
+  (dev = manifest has no `update_url`, i.e. loaded unpacked).
 
 ## 9. Acceptance criteria (automated where possible)
-1. Fixture `basic.html` (img, picture/srcset, transparent PNG, video with poster, background-image div, `::before` background, gradient div, YouTube iframe, Google Maps iframe): after ON, every listed media target is gray; gradient and Maps iframe unchanged; `getBoundingClientRect()` of every element identical before/after.
+1. Fixture `basic.html` (img, picture/srcset, transparent PNG, video with poster, background-image div, `::before` background, gradient div, YouTube iframe, Google Maps iframe): after ON, every listed media target is gray (`#808080`, +-1 per channel); gradient and Maps iframe unchanged; `getBoundingClientRect()` of every element identical before/after.
 2. OFF restores: no `data-ih-*` attributes left, no extension styles, screenshot equal to pre-ON screenshot.
 3. Reload keeps hidden; navigating to another hostname in same tab is shown; navigating back is hidden.
 4. Two tabs on the same hostname are independent.
 5. Closing a tab removes its keys from `storage.session`.
 6. Dynamic: images added by JS 1 s after load, lazy-loaded images, and class-toggled backgrounds get hidden.
-7. Video playing before ON is paused; resumes after OFF. Video that was paused before ON stays paused after OFF.
+7. Video playing before ON is paused; resumes after OFF. Video that was paused before ON and not started while hidden stays paused after OFF. A video started while hidden is marked and resumes after OFF.
 8. Non-scriptable page click does not throw and shows the `-` badge.
-9. Packaging zip contains only `extension/` contents, manifest valid, no source maps or test files.
+9. Packaging zip contains only `extension/` contents, manifest valid, no `host_permissions`, no source maps or test files. Packaging fails if git tag `v<version>` already exists.
 10. README.md meets every rule in section 13; every command it lists runs successfully on a clean clone.
 
 ## 10. Manual test checklist (cannot be fully automated)
 - Permission prompt appears on first ON for a new hostname; deny path works and shows the "this page only" title.
 - Real sites: news site, YouTube watch page, Instagram, Google Images, a site with dark theme.
 - Service worker killed (chrome://serviceworker-internals > Stop) then click icon: still works.
-- Extension reloaded in chrome://extensions: previously granted hosts still auto-hide after reload.
+- Extension reloaded in chrome://extensions: everything starts shown; clicking ON on a previously granted host shows no prompt, and page reloads keep hiding.
+- Chrome stable (E2E runs on Playwright's bundled Chromium only).
 
 ## 11. Known limitations (v1, accepted)
 - Cross-origin iframe players keep playing audio (cannot pause without the player's API).
-- Text placed over a removed background image may become unreadable (e.g. gray text on hero image).
-- Not covered: `<canvas>`, inline SVG drawings, icon fonts, emoji, CSS `mask`/`border-image`/`list-style-image`, closed shadow roots, images inside non-media iframes, favicons.
+- Text placed over a removed background image may become unreadable (e.g. white text on hero image).
+- Not covered: `<canvas>`, inline SVG drawings, icon fonts, emoji, CSS `mask`/`border-image`/`list-style-image`/`cursor`, `content: url()`, `<object>`/`<embed>`, Picture-in-Picture windows, closed shadow roots, images inside non-media iframes, favicons.
+- Background images that appear only through `:hover`, media-query changes without resize, sibling/`:has()` selector effects or CSSOM edits are missed until the next rescan.
+- A page's inline `!important` styles on a target beat the hiding stylesheet.
+- SVG `<image>` transparent areas stay transparent.
+- `filter` creates a stacking context, so paint order of overlapping content can change (layout does not).
+- Small `data:` URL icons (select arrows, checkboxes) are hidden as gray squares.
+- Gradient backgrounds blink out briefly while a hidden page reloads.
 - First click on each new hostname shows a permission prompt (consequence of optional host permissions).
+- Browser restart and extension reload/update reset every tab to shown.
 - Images are still downloaded; this is visual hiding, not bandwidth saving.
 
 ## 12. Chrome Web Store release
 - Developer account registered, one-time fee paid.
-- Zip from `npm run package`. Version bumped in `manifest.json`.
-- Listing: name, summary (<= 132 chars), description, category, language, 128x128 store icon, at least one 1280x800 screenshot, small promo tile 440x280 (check if the dashboard currently requires it).
+- Zip from `npm run package`. Version bumped in `manifest.json`, release tagged `v<version>` after upload.
+- Listing: name, summary (<= 132 chars), description, category, language, 128x128 store icon, at least one 1280x800 screenshot. Small promo tile 440x280 is optional.
 - Privacy practices tab: single purpose statement, justification for each permission (`storage`, `scripting`, `activeTab`, optional host access), certify no user data collected.
 - Privacy policy: `PRIVACY.md` published at a public URL (states: no data collected, no network requests, state kept locally in session storage).
 - README.md complete per section 13, license chosen by owner.
@@ -130,14 +177,16 @@ The file starts with an intro written by the owner between these markers. Keep i
 
 ### 13.2 Sections, exactly this order, no others
 1. **Install**: Chrome Web Store link (placeholder `TODO: store link` until published); load unpacked steps for Windows, macOS, Linux (one shared list, OS differences only where they exist).
-2. **Usage**: click icon; permission prompt on first use per hostname and what happens if denied; badge meaning; what persists (reload, same hostname) and what resets (other hostname, tab close, browser restart).
+2. **Usage**: click icon; permission prompt on first use per hostname and what happens if denied; badge meaning; what persists (reload, same hostname) and what resets (other hostname, tab close, browser restart, extension reload/update).
 3. **What gets hidden**: one table, element type -> hidden yes/no. Link to SPEC section 4 for technique.
 4. **Known limitations**: 3 to 5 bullets of the ones a user will notice first, then link to SPEC section 11.
 5. **Permissions**: each permission, one plain-language sentence why it is needed.
-6. **Development**: prerequisites with versions; every npm script with a one-line purpose (table); project layout one level deep; how to reload after code changes.
+6. **Development**: prerequisites with versions (Node.js 22+); every npm script with a one-line purpose (table); project layout one level deep; how to reload after code changes.
 7. **Release**: `npm run package`, version bump rule, link to `docs/STORE_LISTING.md`.
 8. **Privacy**: one paragraph, link to `PRIVACY.md`.
 9. **License**: owner decides. If not decided, write `TODO: license` and ask the owner.
+
+Until a section's subject exists in the repo, it holds one line `TODO: <what is missing>` (no invented facts).
 
 ### 13.3 Rules
 - Under 150 lines. Plain Markdown, renders correctly on GitHub.
