@@ -17,7 +17,6 @@
       "Bash(wc -l README.md)"
     ],
     "deny": [
-      "Bash(git push *)",
       "Bash(rm -rf *)",
       "Bash(npm publish *)"
     ]
