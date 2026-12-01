@@ -5,10 +5,8 @@
 // Probe 1 (B2): is `*://host/*` rejected against the optional `http://*/*` + `https://*/*` patterns?
 // Probe 2 (PLAN D): does CDP Extensions.triggerAction fire action.onClicked with a user gesture and activeTab?
 // Both use an extension copy WITHOUT the test host_permissions, so permissions behave like production.
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { test as base, expect } from '@playwright/test';
-import { fixtureUrl, launchWithExtension } from './helpers.js';
+import { connectBrowserCdp, fixtureUrl, launchWithExtension } from './helpers.js';
 
 const test = base;
 test.skip(!process.env.PROBES, 'probes run only with PROBES=1');
@@ -18,42 +16,9 @@ function report(name, data) {
   test.info().annotations.push({ type: 'probe', description: `${name} ${JSON.stringify(data)}` });
 }
 
-async function launchProduction(extraArgs = []) {
-  return launchWithExtension({ patchManifest: (m) => delete m.host_permissions, extraArgs });
-}
-
-/** Minimal browser-level CDP client over the --remote-debugging-port WebSocket. */
-async function connectBrowserCdp(userDataDir) {
-  let text;
-  for (let i = 0; i < 50 && !text; i++) {
-    text = await readFile(join(userDataDir, 'DevToolsActivePort'), 'utf8').catch(() => null);
-    if (!text) await new Promise((r) => setTimeout(r, 100));
-  }
-  if (!text) throw new Error('DevToolsActivePort not found');
-  const [port, path] = text.trim().split(/\r?\n/);
-  const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-  await new Promise((resolve, reject) => {
-    ws.onopen = resolve;
-    ws.onerror = () => reject(new Error('CDP websocket failed'));
-  });
-  let nextId = 0;
-  const pending = new Map();
-  ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    const p = pending.get(msg.id);
-    if (!p) return;
-    pending.delete(msg.id);
-    if (msg.error) p.reject(new Error(`${msg.error.code} ${msg.error.message}`));
-    else p.resolve(msg.result);
-  };
-  return {
-    send(method, params = {}) {
-      const id = ++nextId;
-      ws.send(JSON.stringify({ id, method, params }));
-      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-    },
-    close: () => ws.close(),
-  };
+// launchWithExtension always adds the CDP flags (--enable-unsafe-extension-debugging, --remote-debugging-port=0).
+async function launchProduction() {
+  return launchWithExtension({ patchManifest: (m) => delete m.host_permissions });
 }
 
 const settle = (promise, ms = 3000) =>
@@ -91,7 +56,7 @@ test('probe 1: B2 pattern containment without a gesture', async () => {
 });
 
 test('probe 2: CDP action click (gesture, activeTab, B2 with gesture)', async () => {
-  const ext = await launchProduction(['--enable-unsafe-extension-debugging', '--remote-debugging-port=0']);
+  const ext = await launchProduction();
   const cdp = await connectBrowserCdp(ext.userDataDir).catch((err) => ({ error: err.message }));
   try {
     if (cdp.error) {
