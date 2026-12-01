@@ -94,13 +94,14 @@ and page CSS transitions, which may animate once after OFF).
 Requirement: on reload of a hidden page, images should not be visibly painted before being covered.
 CSS background images are only known after the scan, so until the first full scan finishes, a blanket
 `background-size: 0 0 !important` applies to all elements and pseudos. Gradients blink out briefly on reload; accepted (B8).
-Implementation is decided by a spike (see PROMPT phase 2):
-- A. Dynamic content script at `document_start` asks the SW for state, then applies. Zero extra permissions. May flash.
-- B. SW applies CSS via `scripting.insertCSS` on `webNavigation.onCommitted`. Needs `webNavigation` permission (extra warning). Requires owner approval.
-- C. Content script at `document_start` applies hide CSS immediately, removes it if SW says shown. Inverts the flash onto non-hidden pages of granted hosts.
-Default: A. Measure with E2E: CDP `Page.startScreencast` frames plus repeated pixel sampling from navigation start,
-with a warm and a stopped service worker, on a fixture with large images. Report frame granularity with the result.
-The spike also compares the adopted stylesheet with SW `insertCSS` (`origin: "USER"`) for section 4.
+**Approach C** (decided 2026-12-01 by the Phase 2 spike, results in [PLAN.md](PLAN.md) B.4):
+the registered content script, at `document_start` and before any message, synchronously adopts the hide stylesheet
+and sets `data-image-hider="on"` (including the blanket background rule above). It then sends `hello`; if the SW answers
+shown, it removes the stylesheet and attribute completely (as in Restore, section 4). No extra permission.
+Consequence: on a shown page of a granted host, media and CSS backgrounds show gray / blank for a few frames on each
+load until the SW answers (section 11).
+Rejected: A (content script waits for the SW before applying) flashed images in 5/20 reloads with a warm SW and 19/20
+with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and needs the `webNavigation` permission.
 
 ## 6. Permissions
 - `permissions`: `storage`, `scripting`, `activeTab`
@@ -152,6 +153,8 @@ The spike also compares the adopted stylesheet with SW `insertCSS` (`origin: "US
 - `filter` creates a stacking context, so paint order of overlapping content can change (layout does not).
 - Small `data:` URL icons (select arrows, checkboxes) are hidden as gray squares.
 - Gradient backgrounds blink out briefly while a hidden page reloads.
+- On hosts the user has granted, a page that is shown still loads hidden for a moment: images and videos are gray and
+  CSS backgrounds blank for about 1 to 3 frames (up to ~80 ms when the service worker was asleep), then appear (section 5).
 - First click on each new hostname shows a permission prompt (consequence of optional host permissions).
 - Browser restart and extension reload/update reset every tab to shown.
 - Images are still downloaded; this is visual hiding, not bandwidth saving.

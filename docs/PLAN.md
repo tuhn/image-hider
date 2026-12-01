@@ -104,6 +104,32 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
     the denied path stubs `request`. The CDP click can drive the B3 gesture probe directly. Nothing here leaves the approved options.
 - 2026-12-01, environment: Playwright Chromium cannot be launched from the agent's shell on the owner's machine
   (`spawn UNKNOWN`); E2E and probes are run by the owner in PowerShell and the output is pasted back.
+- 2026-12-01, Phase 2 flash spike (branch `spike/flash`, not merged; bundled Chromium 159, headless, 1280x720).
+  **Owner chose C**; SPEC 5 and 11 updated.
+  - Method: `flash.html` with two 2400x1600 PNGs, a small PNG, an inline `data:` SVG `<img>` and a CSS background,
+    all at fixed regions. Each scenario ran 20 reloads after an uncounted warm-up.
+    - CDP `Page.startScreencast` frames from first paint on, 5x5 samples per region, classified image / gray / other.
+    - "Stopped SW" = browser CDP `Target.closeTarget` on the worker before each reload, verified 20/20 per scenario.
+    - Frame granularity: median 16.7 ms, max 33.7 ms.
+    - B was a proxy (`tabs.onUpdated` `loading` + `insertCSS` USER); no permission was added (owner).
+
+    | Scenario | Reloads with image pixels on screen | CSS applied, median / max ms | First paint, median ms |
+    |---|---|---|---|
+    | A, warm SW | 5/20 (`data:` img only) | 21.7 / 31.4 | 36 |
+    | A, stopped SW | 19/20 (all targets, 1-3 frames) | 81.6 / 95.3 | 40 |
+    | B proxy, warm / stopped | 4/20 / 20/20 | 21.5 / 76.4 (medians) | 40 / 44 |
+    | C, hidden page | 0/20 | 15.8 / 18.4 | 40 |
+    | C, shown page, warm / stopped | gray on screen 3/20 / 19/20 | removed 18.9 / 74.6 (medians) | 44 / 36 |
+
+  - Finding: CSS applied a few ms before first paint can still miss the first presented frame, because the frame's
+    main-thread state is taken about 1-2 frames before presentation. Element Timing `renderTime` (presentation time) vs
+    apply time therefore under-reports flashes (it showed 0 for A warm). Pixel frames are the valid signal for regression tests.
+  - B4: the adopted sheet with `:not(#id)` specificity beats a page `!important` stylesheet rule, but loses to inline
+    `!important`. `insertCSS` USER also beats inline `!important`; AUTHOR behaves like the adopted sheet.
+    **None of them reaches into an open shadow root**, which refutes the [src] note in B.1 row 4.
+    `removeCSS` removes cleanly. Decision unchanged: adopted sheet per tree.
+  - B9 confirmed: under `background-size: 0 0 !important`, computed `background-image` stays the page's `url(...)`,
+    a class toggle reads `none` then `url(...)` again, and the area renders as background colour.
 
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
@@ -114,7 +140,7 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
 | Phase | Files | Criteria made to pass |
 |---|---|---|
 | 1 Scaffold | `package.json`, lockfile, `eslint.config.js`, `playwright.config.js`, `extension/{manifest.json,background.js,content/hider.js,icons/*}`, `scripts/{make-icons,serve-fixtures}.mjs`, `tests/fixtures/basic.html` + assets, `tests/e2e/{helpers,smoke.spec}.js`, one unit test | None; smoke test only. Probes: B2 pattern containment, CDP action click (section D) |
-| 2 Flash spike | Throwaway branch only; result recorded in PLAN.md. `tests/fixtures/flash.html` may be kept | None; decision on A/B/C. Also measures B4, B8, B9. B is measured as a trade-off only: no `webNavigation` added without approval |
+| 2 Flash spike | Done: branch `spike/flash` (not merged), results in B.4, C chosen. `flash.html` + `large.png` to be ported in Phase 4 for a pixel-based no-flash regression test | None; decided C. Measured B4, B9 |
 | 3 SW state, permissions, badge | `extension/background.js`, `extension/lib/{state,urls,origins}.js`, minimal `hider.js`, unit tests, `tests/e2e/{state,tabs,badge}.spec.js` | 3 (attribute level), 4, 5, 8 |
 | 4 Hiding engine | `extension/content/{hider,hider-css}.js`, `extension/lib/{media-hosts,css-image}.js`, fixtures `dynamic`, `video`, `shadow`, generated 5,000 elements, `tests/e2e/{hide,restore,dynamic,video,perf}.spec.js` | 1, 2, 6, 7; 3 re-asserted on pixels; SPEC 8 numbers reported |
 | 5 Packaging, store | `scripts/{package,store-images}.mjs`, `PRIVACY.md`, `docs/STORE_LISTING.md`, `docs/img/before-after.png`, promo tile, package test | 9 |
