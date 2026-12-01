@@ -14,7 +14,9 @@
       "WebFetch(domain:developer.chrome.com)",
       "Bash(npm ci)",
       "Bash(git clone *)",
-      "Bash(wc -l README.md)"
+      "Bash(wc -l README.md)",
+      "mcp__terminal__run_in_terminal",
+      "mcp__terminal__read_terminal"
     ],
     "deny": [
       "Bash(rm -rf *)",
