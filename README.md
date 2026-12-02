@@ -1,7 +1,7 @@
 # Image Hider
 
 <!-- owner-intro:start -->
-TODO: owner intro (2-3 sentences: what it does, for whom, why).
+Hide images with one click: every image on the current tab turns solid gray and the layout stays the same. Click again to show them.
 <!-- owner-intro:end -->
 
 ## Install
