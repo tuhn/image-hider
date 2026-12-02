@@ -1,5 +1,5 @@
-// Minimal PNG encoder and decoder (dev-only, no dependencies). Encoder: make-icons, make-fixture-images.
-// Decoder: E2E pixel checks on Playwright screenshots.
+// Minimal PNG encoder and decoder (dev-only, no dependencies). Encoder: make-icons, make-fixture-images,
+// store-images (24-bit RGB). Decoder: E2E pixel checks, store-images. crc32 is shared with package.mjs (zip).
 import { deflateSync, inflateSync } from 'node:zlib';
 
 const CRC_TABLE = new Uint32Array(256).map((_, n) => {
@@ -8,7 +8,7 @@ const CRC_TABLE = new Uint32Array(256).map((_, n) => {
   return c >>> 0;
 });
 
-function crc32(buf) {
+export function crc32(buf) {
   let c = 0xffffffff;
   for (const byte of buf) c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
@@ -27,10 +27,12 @@ function chunk(type, data) {
  * @param {number} width
  * @param {number} height
  * @param {(x: number, y: number) => [number, number, number, number]} pixel RGBA 0-255
+ * @param {{ alpha?: boolean }} [options] alpha: false writes 24-bit RGB (alpha ignored), as the Chrome Web Store wants
  * @returns {Buffer}
  */
-export function encodePng(width, height, pixel) {
-  const raw = Buffer.alloc((width * 4 + 1) * height);
+export function encodePng(width, height, pixel, { alpha = true } = {}) {
+  const bpp = alpha ? 4 : 3;
+  const raw = Buffer.alloc((width * bpp + 1) * height);
   let o = 0;
   for (let y = 0; y < height; y++) {
     raw[o++] = 0; // filter: none
@@ -39,14 +41,14 @@ export function encodePng(width, height, pixel) {
       raw[o++] = r;
       raw[o++] = g;
       raw[o++] = b;
-      raw[o++] = a;
+      if (alpha) raw[o++] = a;
     }
   }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // colour type RGBA
+  ihdr[9] = alpha ? 6 : 2; // colour type RGBA or RGB
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
