@@ -160,6 +160,7 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
 - Before Phase 6: owner writes the intro text inside the markers (B32), and chooses a license.
+  License chosen 2026-12-02: MIT (`LICENSE`). Intro still open.
 - Optional: add `npm run fixtures` and `node scripts/*` to `.claude/settings.json` (B35).
 
 ## C. Phases (PROMPT section 2)
