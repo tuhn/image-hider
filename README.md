@@ -8,9 +8,21 @@ TODO: owner intro (2-3 sentences: what it does, for whom, why).
 
 TODO: store link
 
-TODO: load-unpacked steps. The extension is not buildable yet; progress is tracked in [docs/PLAN.md](docs/PLAN.md).
+Load unpacked (Windows, macOS, Linux; needs Chrome 102 or later and [Git](https://git-scm.com/)):
+
+1. Get the code:
+   ```
+   git clone https://github.com/tuhn/image-hider.git
+   ```
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the `extension` folder inside `image-hider`.
+4. Optional: pin Image Hider from the puzzle-piece Extensions menu so its icon stays in the toolbar.
+
+No build step or `npm install` is needed to use it.
 
 ## Usage
+
+![Test page before and after clicking Image Hider: photos, video poster, background images and YouTube frames become gray boxes of the same size; gradients and the Google Maps frame stay unchanged](docs/img/before-after.png)
 
 - Click the toolbar icon to hide images on the current tab. Click again to show them.
 - The first time on each website, Chrome asks for access to that site. If you deny it, images are hidden on the current page only and come back when you reload.
@@ -42,11 +54,46 @@ Full list: [SPEC section 11](docs/SPEC.md#11-known-limitations-v1-accepted).
 
 ## Permissions
 
-TODO: permission list, written once `extension/manifest.json` exists.
+| Permission | Why |
+|---|---|
+| `activeTab` | Lets a toolbar click reach the current tab, so the page you are on can be hidden even if you deny site access. |
+| `scripting` | Runs the code that paints images gray, and sets it to run again when you reload a site you allowed. |
+| `storage` | Remembers which tabs and websites you turned hiding on for, in session storage that the browser clears on exit. |
+| Optional access to `http://*/*` and `https://*/*` | Asked for one website at a time on your first click there, so hiding survives reloads; never requested for all sites at once. |
 
 ## Development
 
-TODO: prerequisites, npm scripts, layout and reload steps, written once `package.json` exists.
+Prerequisites: Node.js 22+, Git, and Chrome 102+ for manual testing. End-to-end tests use Playwright's bundled Chromium (branded Chrome cannot side-load extensions in tests).
+
+```
+git clone https://github.com/tuhn/image-hider.git
+cd image-hider
+npm ci
+npx playwright install chromium
+```
+
+| Script | Purpose |
+|---|---|
+| `npm run lint` | Lint every JS file with ESLint. |
+| `npm test` | Unit tests (`node:test`, no browser). |
+| `npm run test:e2e` | End-to-end tests in Playwright's bundled Chromium with the extension loaded. |
+| `npm run fixtures` | Serve `tests/fixtures/` at http://localhost:8080 for manual testing; stop with Ctrl+C. |
+| `npm run icons` | Regenerate the placeholder icons in `extension/icons/`. |
+| `npm run fixture-images` | Regenerate the test images in `tests/fixtures/assets/`. |
+| `npm run package` | Build the Chrome Web Store zip (see Release). |
+| `npm run store-images` | Regenerate the store screenshot and promo tile in `docs/img/`. |
+
+Layout:
+
+```
+extension/   the shipped extension: manifest, service worker, content/, lib/, icons/
+tests/       unit/, e2e/ and fixtures/ (HTML test pages)
+scripts/     dev-only tools: packaging, image generation, fixture server
+docs/        SPEC.md (behaviour), PLAN.md (design notes), STORE_LISTING.md, img/
+PRIVACY.md   privacy policy
+```
+
+After a code change, open `chrome://extensions` and click the reload arrow on the Image Hider card, then reload any tab you are testing in. Reloading the extension resets every tab to shown.
 
 ## Release
 
@@ -68,4 +115,4 @@ Image Hider collects no data and makes no network requests. It only remembers wh
 
 ## License
 
-TODO: license
+[MIT](LICENSE)
