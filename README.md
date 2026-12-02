@@ -50,11 +50,21 @@ TODO: prerequisites, npm scripts, layout and reload steps, written once `package
 
 ## Release
 
-TODO: written once `npm run package` exists.
+```
+npm run package
+```
+
+Writes `dist/image-hider-<version>.zip` with the contents of `extension/` only. Bump `version` in `extension/manifest.json` for every release: the script refuses a version whose git tag `v<version>` already exists or is lower than a released tag. Tag the commit `v<version>` after uploading.
+
+```
+npm run store-images
+```
+
+Regenerates the store screenshot and promo tile in `docs/img/`. Listing text, permission justifications and assets: [docs/STORE_LISTING.md](docs/STORE_LISTING.md).
 
 ## Privacy
 
-TODO: privacy summary and link to `PRIVACY.md`, written once `PRIVACY.md` exists.
+Image Hider collects no data and makes no network requests. It only remembers which tab and website you turned hiding on for, in Chrome's session storage on your computer, which is cleared when the browser closes. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## License
 

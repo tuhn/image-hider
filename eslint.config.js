@@ -48,7 +48,7 @@ export default [
   },
   // Code passed to page.evaluate / serviceWorker.evaluate runs in the browser.
   {
-    files: ['tests/e2e/**/*.js'],
+    files: ['tests/e2e/**/*.js', 'scripts/store-images.mjs'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.webextensions },
     },

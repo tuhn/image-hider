@@ -14,7 +14,8 @@
     "fixtures": "node scripts/serve-fixtures.mjs",
     "icons": "node scripts/make-icons.mjs",
     "fixture-images": "node scripts/make-fixture-images.mjs",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "store-images": "node scripts/store-images.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
