@@ -16,7 +16,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const EXTENSION_DIR = join(repoRoot, 'extension');
 export const DIST_DIR = join(repoRoot, 'dist');
 
-export const ALLOWED_TYPES = ['.js', '.json', '.png'];
+export const ALLOWED_TYPES = ['.js', '.json', '.png', '.html'];
 const SPEC_PERMISSIONS = ['activeTab', 'scripting', 'storage'];
 const SPEC_OPTIONAL_HOSTS = ['http://*/*', 'https://*/*'];
 const VERSION_RE = /^(0|[1-9]\d{0,4})(\.(0|[1-9]\d{0,4})){0,3}$/; // CWS: 1-4 dot-separated integers 0-65535
@@ -42,8 +42,10 @@ export function checkFiles(files) {
       errors.push(`${name}: source map`);
     } else if (!ALLOWED_TYPES.includes(extname(name))) {
       errors.push(`${name}: unexpected file type (allowed: ${ALLOWED_TYPES.join(', ')})`);
-    } else if (name.endsWith('.js') && /tests\/|playwright|sourceMappingURL|__TEST|testMode/i.test(data.toString('utf8'))) {
+    } else if (/\.(js|html)$/.test(name) && /tests\/|playwright|sourceMappingURL|__TEST|testMode/i.test(data.toString('utf8'))) {
       errors.push(`${name}: references tests, Playwright, a source map or a test hook`);
+    } else if (name.endsWith('.html') && /<script\b(?![^>]*\bsrc=["'](?!https?:|\/\/)[^"']+["'])/i.test(data.toString('utf8'))) {
+      errors.push(`${name}: inline or remote <script> (CWS: no remote code; extension CSP blocks inline)`);
     }
   }
   return errors;
@@ -83,6 +85,8 @@ export function checkManifest(manifest, names) {
   const sw = manifest.background?.service_worker;
   if (!sw) errors.push('background.service_worker is missing');
   else if (!has(sw)) errors.push(`background.service_worker ${sw} is not in the package`);
+  const options = manifest.options_ui?.page;
+  if (options && !has(options)) errors.push(`options_ui.page ${options} is not in the package`);
   if (!manifest.icons?.['128']) errors.push('icons.128 is missing (store icon)');
   const icons = { ...manifest.icons, ...manifest.action?.default_icon };
   for (const rel of new Set(Object.values(icons))) if (!has(rel)) errors.push(`icon ${rel} is not in the package`);

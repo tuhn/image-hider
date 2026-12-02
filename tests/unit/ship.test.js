@@ -18,7 +18,7 @@ test('no test files or source maps in extension/', () => {
 });
 
 test('only expected file types in extension/', () => {
-  assert.deepEqual(files.filter((f) => !['.js', '.json', '.png'].includes(extname(f))), []);
+  assert.deepEqual(files.filter((f) => !['.js', '.json', '.png', '.html'].includes(extname(f))), []);
 });
 
 test('no source file references tests/, playwright or test-only hooks', () => {

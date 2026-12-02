@@ -93,6 +93,11 @@ test('refuses test files, source maps, other file types and test references in e
     assert.equal(existsSync(out), false, 'nothing written');
   });
   assert.equal(checkFiles([{ name: 'tests/x.js', data: Buffer.from('') }]).length, 1);
+  const html = (s) => checkFiles([{ name: 'options/o.html', data: Buffer.from(s) }]).length;
+  assert.equal(html('<script src="o.js"></script><script src="../lib/a.js"></script>'), 0);
+  assert.equal(html('<script>alert(1)</script>'), 1, 'inline script');
+  assert.equal(html('<script src="https://cdn.example/a.js"></script>'), 1, 'remote script');
+  assert.equal(html('<script src="//cdn.example/a.js"></script>'), 1, 'protocol-relative script');
   assert.equal(checkFiles([{ name: 'fixtures/a.png', data: Buffer.from('') }]).length, 1);
 });
 
