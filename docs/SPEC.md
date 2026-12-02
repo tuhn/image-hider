@@ -1,13 +1,15 @@
 # SPEC: Image Hider
 
-Status: v1, approved 2026-12-01. Owner: Tu. Changes to this file need owner approval.
+Status: v1, approved 2026-12-01; size threshold (4.1) approved 2026-12-02. Owner: Tu. Changes to this file need owner approval.
 Rationale for decisions marked (Bn) is in [PLAN.md](PLAN.md) section B.
 
 ## 1. Goal
 One click on the toolbar icon toggles "hide images" for the current tab and current hostname.
 Hidden media is painted solid gray (`#808080`) in place. Layout (size, position, flow) does not change.
 
-Non-goals (v1): popup UI, options page, per-element reveal, sync across devices, Firefox/Safari,
+One setting, on the options page: a size threshold, so only media larger than it is hidden (4.1).
+
+Non-goals (v1): popup UI, other settings, per-site settings, per-element reveal, sync across devices, Firefox/Safari,
 blocking network downloads of images (images still load, they are only covered).
 
 ## 2. Terms
@@ -90,6 +92,27 @@ Restore (OFF) must remove: the html attribute, all `data-ih-*` marks, adopted st
 and resume extension-paused videos. Page must be pixel-identical to a never-hidden load (except video playback position,
 and page CSS transitions, which may animate once after OFF).
 
+### 4.1 Size threshold
+- Setting: width W and height H in CSS px, whole numbers 0..10000, stored as `minSize: {width, height}` in
+  `chrome.storage.local` (one global value, not per site, never synced). Missing or invalid = `0 x 0`.
+  Code: `extension/lib/size-threshold.js`.
+- `0 x 0` (default) = no threshold: everything in the table above is hidden, exactly as without this setting.
+- Otherwise a target is hidden only if its rendered border box is wider than W **and** taller than H
+  (strictly; transforms ignored). Equal or thinner on either side = left as the page paints it.
+  Applies to every row of the table: `<img>`, `<input type=image>`, SVG `<image>`, `<video>`, media iframes,
+  and CSS backgrounds (the element's own box; for `::before`/`::after` the pseudo's computed `width`/`height`,
+  and a pseudo size that is not a px value counts as large).
+- Technique: targets stay hidden by default; while a threshold is set, one `ResizeObserver` per session observes
+  every target and marks those at or under it `data-ih-small` (element) or `data-ih-small-before` /
+  `data-ih-small-after` (pseudo), which the stylesheet excludes. The observer reports after layout and before
+  paint, so a large target is never painted unhidden, also when it grows past the threshold later.
+- Videos at or under the threshold are not paused. A video the extension paused that becomes small is resumed
+  and unmarked; one that becomes large while playing is paused and marked (4, video row).
+- Options page (`options_ui`, embedded in chrome://extensions; also right-click the icon > Options): two number
+  fields, each valid edit saved at once, invalid or empty input not saved. Content scripts read the value on start
+  and follow `storage.onChanged`, so open hidden tabs update live (full rescan). Restore also removes the
+  `data-ih-small*` marks and disconnects the observer.
+
 ## 5. Avoiding image flash on reload
 Requirement: on reload of a hidden page, images should not be visibly painted before being covered.
 CSS background images are only known after the scan, so until the first full scan finishes, a blanket
@@ -109,6 +132,7 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 - No `content_scripts` in manifest. Use `chrome.scripting.registerContentScripts` / `updateContentScripts`, one registration id `image-hider`, matches = granted origins, `runAt: document_start`, `allFrames: false`, `persistAcrossSessions: true`.
 - Reconcile with `chrome.permissions.getAll()` on `onInstalled`, `onStartup`, `permissions.onAdded`, `permissions.onRemoved` and after a grant.
   One idempotent `reconcile()` under `navigator.locks`: no origins = unregister; already registered = update; else register.
+- `storage` also covers `chrome.storage.local` for the size threshold (4.1). `options_ui` needs no permission.
 - `minimum_chrome_version`: `"102"` (`optional_host_permissions`, `storage.session`, `injectImmediately`). Doc links in PLAN.md section A.
 - Incognito: default (`spanning`), no manifest key.
 
@@ -135,6 +159,11 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 8. Non-scriptable page click does not throw and shows the `-` badge.
 9. Packaging zip contains only `extension/` contents, manifest valid, no `host_permissions`, no source maps or test files. Packaging fails if git tag `v<version>` already exists.
 10. README.md meets every rule in section 13; every command it lists runs successfully on a clean clone.
+11. Size threshold (4.1), fixture `size.html` at `100 x 100`: targets larger on both sides are gray; small ones,
+    thin banners and a small `::before` are pixel-unchanged; geometry unchanged; same after reload. An element
+    grown past the threshold turns gray, shrunk back it shows again. Setting `0 x 0` on the options page hides
+    everything live; back to `100 x 100` shows the small ones again. A small playing video is not paused; a
+    lower threshold pauses it, a higher one resumes it. OFF leaves no marks.
 
 ## 10. Manual test checklist (cannot be fully automated)
 - Permission prompt appears on first ON for a new hostname; deny path works and shows the "this page only" title.
@@ -142,6 +171,7 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 - Service worker killed (chrome://serviceworker-internals > Stop) then click icon: still works.
 - Extension reloaded in chrome://extensions: everything starts shown; clicking ON on a previously granted host shows no prompt, and page reloads keep hiding.
 - Chrome stable (E2E runs on Playwright's bundled Chromium only).
+- Options page: opens from chrome://extensions > Details > Extension options and from right-click on the icon > Options; readable in dark mode.
 
 ## 11. Known limitations (v1, accepted)
 - Cross-origin iframe players keep playing audio (cannot pause without the player's API).
@@ -159,6 +189,9 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 - First click on each new hostname shows a permission prompt (consequence of optional host permissions).
 - Browser restart and extension reload/update reset every tab to shown.
 - Images are still downloaded; this is visual hiding, not bandwidth saving.
+- With a size threshold (4.1), targets at or under it can be painted gray (and small playing videos paused) for a
+  moment when hiding starts or a hidden page loads, until the first scan reaches them. Large targets never show.
+- A `::before`/`::after` that changes size while its element keeps its size is re-measured only at the next rescan.
 
 ## 12. Chrome Web Store release
 - Developer account registered, one-time fee paid.

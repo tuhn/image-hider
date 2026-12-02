@@ -47,6 +47,7 @@ export async function prepareExtension(patch) {
 export async function isolateNetwork(context) {
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
+    if (url.protocol === 'chrome-extension:') return route.continue(); // the extension's own pages (options)
     if (url.hostname.endsWith('.test') || url.hostname === '127.0.0.1') return route.continue();
     const stub = STUBS.find((s) => s.match(url));
     if (stub) return route.fulfill({ status: 200, contentType: 'text/html', body: stubHtml(stub.color) });

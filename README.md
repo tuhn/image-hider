@@ -29,6 +29,7 @@ No build step or `npm install` is needed to use it.
 - The badge shows `ON` while images are hidden, and `-` for two seconds on pages where the extension cannot run (for example `chrome://` pages and the Chrome Web Store).
 - Hiding stays on when you reload or move between pages of the same website in that tab.
 - It resets when you go to a different website, close the tab, restart the browser, or reload or update the extension.
+- To keep small images such as icons and thumbnails visible, right-click the icon and choose **Options**, then set a minimum size: only images wider and taller than it, as shown on the page, are hidden. `0` and `0` (the default) hides every image. Changes apply right away.
 
 ## What gets hidden
 
@@ -58,7 +59,7 @@ Full list: [SPEC section 11](docs/SPEC.md#11-known-limitations-v1-accepted).
 |---|---|
 | `activeTab` | Lets a toolbar click reach the current tab, so the page you are on can be hidden even if you deny site access. |
 | `scripting` | Runs the code that paints images gray, and sets it to run again when you reload a site you allowed. |
-| `storage` | Remembers which tabs and websites you turned hiding on for, in session storage that the browser clears on exit. |
+| `storage` | Remembers which tabs and websites you turned hiding on for, in session storage that the browser clears on exit, and keeps the minimum-size setting on your computer. |
 | Optional access to `http://*/*` and `https://*/*` | Asked for one website at a time on your first click there, so hiding survives reloads; never requested for all sites at once. |
 
 ## Development
@@ -86,7 +87,7 @@ npx playwright install chromium
 Layout:
 
 ```
-extension/   the shipped extension: manifest, service worker, content/, lib/, icons/
+extension/   the shipped extension: manifest, service worker, content/, lib/, options/, icons/
 tests/       unit/, e2e/ and fixtures/ (HTML test pages)
 scripts/     dev-only tools: packaging, image generation, fixture server
 docs/        SPEC.md (behaviour), PLAN.md (design notes), STORE_LISTING.md, img/
@@ -111,7 +112,7 @@ Regenerates the store screenshot and promo tile in `docs/img/`. Listing text, pe
 
 ## Privacy
 
-Image Hider collects no data and makes no network requests. It only remembers which tab and website you turned hiding on for, in Chrome's session storage on your computer, which is cleared when the browser closes. Full policy: [PRIVACY.md](PRIVACY.md).
+Image Hider collects no data and makes no network requests. It only remembers which tab and website you turned hiding on for, in Chrome's session storage on your computer, which is cleared when the browser closes, and keeps your minimum-size setting in Chrome's local storage on your computer. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## License
 

@@ -27,6 +27,11 @@ test('minimum Chrome version is 102', () => {
   assert.equal(manifest.minimum_chrome_version, '102');
 });
 
+test('options page (SPEC 4.1) is embedded and exists', () => {
+  assert.deepEqual(manifest.options_ui, { page: 'options/options.html', open_in_tab: false });
+  assert.ok(existsSync(join(extDir, manifest.options_ui.page)));
+});
+
 test('action has no popup (onClicked must fire)', () => {
   assert.equal(manifest.action.default_popup, undefined);
 });

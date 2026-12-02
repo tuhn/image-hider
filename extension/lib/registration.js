@@ -3,7 +3,13 @@
 export const SCRIPT_ID = 'image-hider';
 
 /** Injected in order: the classic lib scripts and the CSS text set globalThis.__imageHider for hider.js. */
-export const CONTENT_FILES = ['lib/media-hosts.js', 'lib/css-image.js', 'content/hider-css.js', 'content/hider.js'];
+export const CONTENT_FILES = [
+  'lib/media-hosts.js',
+  'lib/css-image.js',
+  'lib/size-threshold.js',
+  'content/hider-css.js',
+  'content/hider.js',
+];
 
 export function registrationFor(matches) {
   return {

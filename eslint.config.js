@@ -28,9 +28,15 @@ export default [
       globals: { ...globals.serviceworker, ...globals.webextensions },
     },
   },
-  // Content scripts and the content-side lib files: classic scripts (SPEC 4, CLAUDE.md layout).
+  // Content scripts, the content-side lib files and the options page: classic scripts (SPEC 4, CLAUDE.md layout).
   {
-    files: ['extension/content/**/*.js', 'extension/lib/media-hosts.js', 'extension/lib/css-image.js'],
+    files: [
+      'extension/content/**/*.js',
+      'extension/options/**/*.js',
+      'extension/lib/media-hosts.js',
+      'extension/lib/css-image.js',
+      'extension/lib/size-threshold.js',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',

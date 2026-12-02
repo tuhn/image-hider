@@ -1,5 +1,5 @@
 // Image Hider content script (classic script). Behaviour: docs/SPEC.md sections 4 and 5.
-// Needs lib/media-hosts.js, lib/css-image.js and content/hider-css.js first (globalThis.__imageHider).
+// Needs lib/media-hosts.js, lib/css-image.js, lib/size-threshold.js and content/hider-css.js first (globalThis.__imageHider).
 //
 // Two ways in:
 // - registered at document_start (approach C, SPEC 5): apply synchronously, then `hello`; restore if the SW says shown.
@@ -8,11 +8,23 @@
 // While hidden ("a session"): one adopted stylesheet per tree (document + every open shadow root) paints media gray;
 // a JS scan marks elements whose CSS background is an image (`data-ih-bg*`) and media iframes (`data-ih-frame`);
 // playing videos are paused and marked (`data-ih-paused`). Until the first full scan ends, a blanket sheet keeps
-// every background image unpainted. Restore removes all of it.
+// every background image unpainted. With a size threshold (SPEC 4.1), a ResizeObserver marks targets at or under it
+// `data-ih-small*`, which the stylesheet leaves alone. Restore removes all of it.
 (() => {
   const ATTR = 'data-image-hider';
   const INSTANCE = '__imageHiderInstance';
-  const MARK = { bg: 'data-ih-bg', before: 'data-ih-bg-before', after: 'data-ih-bg-after', frame: 'data-ih-frame', paused: 'data-ih-paused' };
+  const MARK = {
+    bg: 'data-ih-bg',
+    before: 'data-ih-bg-before',
+    after: 'data-ih-bg-after',
+    frame: 'data-ih-frame',
+    paused: 'data-ih-paused',
+    small: 'data-ih-small',
+    smallBefore: 'data-ih-small-before',
+    smallAfter: 'data-ih-small-after',
+  };
+  const SMALL_MARKS = [MARK.small, MARK.smallBefore, MARK.smallAfter];
+  const SMALL_SELECTOR = SMALL_MARKS.map((a) => `[${a}]`).join(',');
   const MARKS = Object.values(MARK);
   const MARK_SELECTOR = MARKS.map((a) => `[${a}]`).join(',');
   const OBSERVED_ATTRS = ['class', 'style', 'src', 'srcset', 'poster'];
@@ -61,6 +73,9 @@
   let destroyed = false;
   /** Non-null while hidden. */
   let session = null;
+  /** SPEC 4.1, from chrome.storage.local. Until it is read, no threshold: everything is hidden. */
+  let threshold = lib.size.DEFAULT;
+  const sized = () => lib.size.isActive(threshold);
 
   let mainSheet;
   let blanketSheet;
@@ -110,7 +125,7 @@
   // ---- video (SPEC 4 video row) ----
 
   function pauseVideo(s, v) {
-    if (v.paused || s.gaveUp.has(v)) return;
+    if (v.paused || s.gaveUp.has(v) || v.hasAttribute(MARK.small)) return;
     const now = performance.now();
     const recent = (s.pauses.get(v) ?? []).filter((t) => now - t < PAUSE_WINDOW_MS);
     if (recent.length >= MAX_PAUSES) {
@@ -153,6 +168,14 @@
     return lib.hasImageUrl(ps.backgroundImage);
   }
 
+  /** SPEC 4.1: a pseudo's own used size. A size Chrome does not resolve to px counts as large (hidden). */
+  function pseudoSmall(el, pseudo) {
+    const ps = getComputedStyle(el, pseudo);
+    const w = parseFloat(ps.width);
+    const h = parseFloat(ps.height);
+    return Number.isFinite(w) && Number.isFinite(h) && !lib.size.isLarge(w, h, threshold);
+  }
+
   /** Read phase: decide what an element needs. Writes happen after the chunk's reads (no style thrash). */
   function inspect(s, item, el, out) {
     if (el.shadowRoot) {
@@ -161,35 +184,137 @@
     }
     const tag = el.localName;
     if (el.namespaceURI === SVG_NS) {
-      if (tag !== 'svg') return; // SVG <image> is pure CSS; other SVG content has no CSS background
+      // SVG <image> is hidden by CSS (only its size is tracked); other SVG content has no CSS background
+      if (tag === 'image') out.push({ el, track: true });
+      if (tag !== 'svg') return;
     } else if (SKIP.has(tag)) {
       return;
     }
     if (tag === 'video') {
-      if (!el.paused) out.push({ el, pause: true });
+      out.push({ el, pause: !el.paused, track: true });
       return;
     }
-    if (tag === 'img' || (tag === 'input' && el.type === 'image')) return; // the gray filter covers the box
+    if (tag === 'img' || (tag === 'input' && el.type === 'image')) {
+      out.push({ el, track: true }); // the gray filter covers the box
+      return;
+    }
     if (tag === 'iframe') {
       const media = lib.isMediaFrameUrl(el.src);
-      out.push({ el, frame: media });
+      out.push({ el, frame: media, track: media });
       if (media) return;
     }
-    out.push({
+    const d = {
       el,
       bg: lib.hasImageUrl(getComputedStyle(el).backgroundImage),
       before: pseudoHasImage(el, '::before'),
       after: pseudoHasImage(el, '::after'),
-    });
+    };
+    d.track = d.bg || d.before || d.after;
+    d.beforeSmall = d.before && sized() && pseudoSmall(el, '::before');
+    d.afterSmall = d.after && sized() && pseudoSmall(el, '::after');
+    out.push(d);
   }
 
   function write(s, d) {
-    if (d.pause) pauseVideo(s, d.el);
-    else if ('frame' in d) setMark(s, d.el, MARK.frame, d.frame);
-    else {
+    if ('frame' in d) setMark(s, d.el, MARK.frame, d.frame);
+    if ('bg' in d) {
       setMark(s, d.el, MARK.bg, d.bg);
       setMark(s, d.el, MARK.before, d.before);
       setMark(s, d.el, MARK.after, d.after);
+      setMark(s, d.el, MARK.smallBefore, d.beforeSmall);
+      setMark(s, d.el, MARK.smallAfter, d.afterSmall);
+    }
+    if (d.pause) pauseVideo(s, d.el);
+    if (d.track) track(s, d.el, d);
+    else untrack(s, d.el);
+  }
+
+  // ---- size threshold (SPEC 4.1) ----
+
+  /** Observed while a threshold is set. `info` says which pseudos carry an image (their size is read on resize). */
+  function track(s, el, info) {
+    if (!s.ro) return;
+    const known = s.cands.has(el);
+    s.cands.set(el, { before: !!info.before, after: !!info.after });
+    if (!known) s.ro.observe(el); // the first notification comes before the next paint
+  }
+
+  function untrack(s, el) {
+    if (!s.cands.delete(el)) return;
+    s.ro?.unobserve(el);
+    for (const a of SMALL_MARKS) el.removeAttribute(a);
+  }
+
+  /** ResizeObserver callback: runs after layout, before paint, so a large target is never painted unhidden. */
+  function onResize(s, entries) {
+    if (session !== s || !sized()) return;
+    const decisions = [];
+    for (const e of entries) {
+      const el = e.target;
+      const c = s.cands.get(el);
+      if (!c) continue;
+      if (!el.isConnected) {
+        untrack(s, el);
+        continue;
+      }
+      const box = e.borderBoxSize?.[0];
+      const w = box ? box.inlineSize : e.contentRect.width;
+      const h = box ? box.blockSize : e.contentRect.height;
+      decisions.push({
+        el,
+        small: !lib.size.isLarge(w, h, threshold),
+        beforeSmall: c.before && pseudoSmall(el, '::before'),
+        afterSmall: c.after && pseudoSmall(el, '::after'),
+      });
+    }
+    for (const d of decisions) {
+      setMark(s, d.el, MARK.small, d.small);
+      setMark(s, d.el, MARK.smallBefore, d.beforeSmall);
+      setMark(s, d.el, MARK.smallAfter, d.afterSmall);
+      if (d.el.localName !== 'video') continue;
+      if (!d.small) pauseVideo(s, d.el);
+      else if (d.el.hasAttribute(MARK.paused)) {
+        // paused by this extension, now at or under the threshold: hand it back
+        d.el.removeAttribute(MARK.paused);
+        d.el.play()?.catch(() => {});
+      }
+    }
+  }
+
+  /** Threshold read or changed: rebuild the observer, then re-collect every target with a full scan. */
+  function resetSizing(s) {
+    s.ro?.disconnect();
+    s.ro = sized() ? new ResizeObserver(guard((entries) => onResize(s, entries))) : null;
+    s.cands.clear();
+    if (!s.ro) {
+      for (const root of s.roots.keys()) {
+        for (const el of root.querySelectorAll(SMALL_SELECTOR)) for (const a of SMALL_MARKS) el.removeAttribute(a);
+        for (const v of root.querySelectorAll('video')) pauseVideo(s, v);
+      }
+    }
+    if (s.fullStarted) startFullScan(s); // else the first full scan is still to come
+  }
+
+  function setThreshold(value) {
+    const t = lib.size.normalize(value);
+    if (t.width === threshold.width && t.height === threshold.height) return;
+    threshold = t;
+    if (session && !destroyed) resetSizing(session);
+  }
+
+  const onStorageChanged = guard((changes, area) => {
+    if (area === 'local' && lib.size.KEY in changes) setThreshold(changes[lib.size.KEY].newValue);
+  });
+
+  function loadThreshold() {
+    try {
+      chrome.storage.onChanged.addListener(onStorageChanged);
+      chrome.storage.local.get(lib.size.KEY).then(
+        guard((items) => !destroyed && setThreshold(items[lib.size.KEY])),
+        guard((err) => log('reading the size threshold failed', err)),
+      );
+    } catch (err) {
+      log('size threshold unavailable', err); // orphaned runtime: hide everything
     }
   }
 
@@ -315,6 +440,8 @@
       pauses: new WeakMap(),
       gaveUp: new WeakSet(),
       onPlay: null,
+      ro: null, // ResizeObserver while a size threshold is set (SPEC 4.1)
+      cands: new Map(), // tracked element -> { before, after }: which pseudos carry an image
     };
     session = s;
     s.onPlay = guard((e) => {
@@ -322,6 +449,7 @@
     });
     const signal = s.ac.signal;
 
+    if (sized()) s.ro = new ResizeObserver(guard((entries) => onResize(s, entries)));
     document.documentElement?.setAttribute(ATTR, 'on');
     attachRoot(s, document);
     for (const v of document.querySelectorAll('video')) pauseVideo(s, v);
@@ -347,6 +475,8 @@
     session = null;
     if (s) {
       s.ac.abort(); // every listener this session added
+      s.ro?.disconnect();
+      s.cands.clear();
       s.idle?.();
       clearTimeout(s.dirtyTimer);
       clearTimeout(s.fullTimer);
@@ -427,6 +557,7 @@
       removeEventListener('pageshow', onPageShow, true);
       try {
         chrome.runtime.onMessage.removeListener(onMessage);
+        chrome.storage.onChanged.removeListener(onStorageChanged);
       } catch {
         // orphaned runtime
       }
@@ -438,6 +569,7 @@
   try {
     chrome.runtime.onMessage.addListener(onMessage);
     addEventListener('pageshow', onPageShow, true);
+    loadThreshold();
     apply();
     if (!boot?.hidden) hello();
   } catch (err) {

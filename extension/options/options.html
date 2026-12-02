@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider options</title>
+<style>
+  body { margin: 0; padding: 16px 20px; font: 14px/1.5 system-ui, sans-serif; color: #202124; min-width: 360px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
+  legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  input { width: 6em; font: inherit; padding: 2px 4px; }
+  p { margin: 4px 0; color: #5f6368; }
+  #status { min-height: 1.5em; color: #188038; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #202124; color: #e8eaed; }
+    p { color: #9aa0a6; }
+    #status { color: #81c995; }
+  }
+</style>
+</head>
+<body>
+<form id="form" novalidate>
+  <fieldset>
+    <legend>Minimum size to hide</legend>
+    <p>Only images, videos and video players larger than this, as shown on the page, are painted gray.</p>
+    <div class="row">
+      <label for="width">Wider than</label>
+      <input id="width" name="width" type="number" min="0" max="10000" step="1" inputmode="numeric" required>
+      <label for="height">px and taller than</label>
+      <input id="height" name="height" type="number" min="0" max="10000" step="1" inputmode="numeric" required>
+      <span>px</span>
+    </div>
+    <p>0 and 0 hides every image. Changes apply right away to tabs with images hidden.</p>
+  </fieldset>
+  <div id="status" role="status" aria-live="polite"></div>
+</form>
+<script src="../lib/size-threshold.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

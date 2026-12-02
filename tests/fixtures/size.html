@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Image Hider fixture: size threshold</title>
+<!--
+  SPEC 4.1 with a 100 x 100 threshold: data-expect="hidden" is larger on both sides, data-expect="shown"
+  is not (small, or thin on one side). #grow starts small and is enlarged by the test.
+  With the threshold back at 0 x 0 every data-expect element is hidden.
+-->
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.4 system-ui, sans-serif; background: #fff; color: #111; }
+  .row { display: flex; gap: 16px; align-items: flex-start; margin-bottom: 16px; }
+  img, video { display: block; }
+  .big { width: 200px; height: 150px; }
+  .small { width: 64px; height: 64px; }
+  .banner { width: 400px; height: 40px; }
+  .bg { background: url("assets/bg.png") no-repeat center / cover; }
+  .host { position: relative; width: 300px; height: 150px; background: #f4f4f4; }
+  .host::before, .host::after { content: ""; position: absolute; top: 10px; background: url("assets/pseudo.png") no-repeat center / cover; }
+  .host::before { left: 10px; width: 60px; height: 60px; }
+  .host::after { right: 10px; width: 150px; height: 120px; }
+  iframe { border: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="row">
+  <img id="img-big" class="big" src="assets/checker.png" alt="" data-expect="hidden">
+  <img id="img-small" class="small" src="assets/checker.png" alt="" data-expect="shown">
+  <img id="img-banner" class="banner" src="assets/green.png" alt="" data-expect="shown">
+  <img id="grow" class="small" src="assets/green.png" alt="" data-expect="shown">
+</div>
+<div class="row">
+  <div id="bg-big" class="bg big" data-expect="hidden"></div>
+  <div id="bg-small" class="bg small" data-expect="shown"></div>
+  <div id="host" class="host" data-expect="pseudo"></div>
+</div>
+<div class="row">
+  <video id="video-big" class="big" poster="assets/poster.png" data-expect="hidden"></video>
+  <video id="video-small" class="small" poster="assets/poster.png" data-expect="shown"></video>
+  <iframe id="frame-big" class="big" src="https://www.youtube.com/embed/size-big" title="big player" data-expect="hidden"></iframe>
+  <iframe id="frame-small" width="90" height="60" src="https://www.youtube.com/embed/size-small" title="small player" data-expect="shown"></iframe>
+</div>
+</body>
+</html>

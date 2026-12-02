@@ -83,6 +83,7 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
 | 33 | Branded Chrome no longer side-loads by flag [playwright.dev/docs/chrome-extensions]. | E2E uses Playwright `channel: 'chromium'`. Chrome stable is manual only. |
 | 34 | PROMPT says Node 20+, which is past end of life and lacks `node --test` globs. Local is 22.20. | `engines: >=22`. |
 | 35 | `npm run fixtures` and `node scripts/*` are not in the settings allowlist. | They will ask for permission; owner may add them. |
+| 36 | 2026-12-02 owner request: hide only images larger than H x W. | Owner chose: rendered size (not natural), wider AND taller (strict), every target type, one global value on an options page. `ResizeObserver` exempts small targets (`data-ih-small*`) before paint, so large ones never flash; small ones may be gray briefly on start (SPEC 11). `storage.local` (no new permission, not synced). E2E harness lets `chrome-extension:` requests through `isolateNetwork` so the options page loads. |
 
 ### B.4 Decision log
 - 2026-12-01: owner chose gray for B1 and approved every other proposed resolution in B.1 to B.3 as written.

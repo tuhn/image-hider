@@ -10,6 +10,10 @@
     "service_worker": "background.js",
     "type": "module"
   },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": false
+  },
   "action": {
     "default_title": "Click to hide images",
     "default_icon": {

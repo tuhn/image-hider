@@ -21,17 +21,18 @@
 
   ns.css = {
     // <picture> itself is never styled (B5). iframes only when marked as media hosts.
+    // `data-ih-small*` (SPEC 4.1): at or under the size threshold, so left as the page paints it.
     main: `
-:is(img, input[type="image" i], video, image, iframe[data-ih-frame])${X} {
+:is(img, input[type="image" i], video, image, iframe[data-ih-frame])${X}:not([data-ih-small]) {
   ${GRAY_FILTER}
 }
-[data-ih-bg]${X} {
+[data-ih-bg]${X}:not([data-ih-small]) {
   ${NO_BG}
 }
-[data-ih-bg-before]${X}::before {
+[data-ih-bg-before]${X}:not([data-ih-small-before])::before {
   ${NO_BG}
 }
-[data-ih-bg-after]${X}::after {
+[data-ih-bg-after]${X}:not([data-ih-small-after])::after {
   ${NO_BG}
 }
 `,
