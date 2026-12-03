@@ -171,6 +171,13 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
     lock that is held while a permission prompt is open. Incognito never writes `storage.local` (spanning mode would
     otherwise persist incognito hostnames to disk).
   - Environment: `npm run test:e2e` now runs from the agent's Bash (29 tests, 27 pass, 2 probes skipped).
+- 2026-12-03, bug after the update (owner report: badge `ON`, nothing hidden, `lib.gray` undefined in `hider.js`):
+  the new `hider.js` ran with the previous content file list (no `lib/gray.js`). Simulation (install 1e2bc8f, swap in
+  the new files, relaunch the same profile): the service worker kept running the old code, with the old list in both
+  the registration and the click injection, even with a bumped manifest version. Only reloading the extension
+  (chrome://extensions reload arrow) is expected to replace it; `chrome.runtime.reload()` could not be automated
+  (the side-loaded extension disappears in Playwright). Fix: `hider.js` falls back when a lib is missing
+  (SPEC 8, 11); regression test in `tests/e2e/gray.spec.js`.
 
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.

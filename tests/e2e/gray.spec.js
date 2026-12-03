@@ -82,3 +82,36 @@ test('criterion 13: stored shade on ON and reload; options page edits apply live
   await turnOff(page, hider);
   expect(await extensionMarks(page)).toEqual([]);
 });
+
+test('version skew: a file list without lib/gray.js (stale registration or old service worker) still hides, default gray', async ({
+  page,
+  hider,
+}) => {
+  await setGray(hider, '#404040'); // ignored: without lib/gray.js the content script cannot read it
+  await gotoShown(page, hider, BASIC);
+  await imagesSettled(page);
+  const targets = await hiddenTargets(page);
+  const errors = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  const tabId = await hider.tabId(page);
+  await hider.sw.evaluate(async (id) => {
+    const target = { tabId: id };
+    await chrome.scripting.executeScript({
+      target,
+      func: () => {
+        // As if this world never ran lib/gray.js (the registered run on load did).
+        delete globalThis.__imageHider.gray;
+        globalThis.__imageHiderBoot = { hidden: true };
+      },
+    });
+    // The content file list of the previous release (0.1.0 before SPEC 4.2).
+    const files = ['lib/media-hosts.js', 'lib/css-image.js', 'lib/size-threshold.js', 'content/hider-css.js', 'content/hider.js'];
+    await chrome.scripting.executeScript({ target, files });
+  }, tabId);
+
+  await expect.poll(() => hider.attr(page)).toBe('on');
+  await expect.poll(() => notGray(page, targets, 0x80), { message: 'hidden with the default gray' }).toEqual([]);
+  expect(errors).toEqual([]);
+});

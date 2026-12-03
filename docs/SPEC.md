@@ -183,7 +183,9 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 ## 8. Performance
 - Applying on a 5,000-element fixture: main thread blocking under 50 ms per chunk, full apply under 500 ms.
 - No continuous polling. Observer callbacks debounced (section 4).
-- Content script must not throw on any page; wrap entry points. Log with a `[image-hider]` prefix only in dev
+- Content script must not throw on any page; wrap entry points. If a classic lib it needs is missing (version skew: a
+  registration or a running service worker from before the files changed lists fewer files), fall back to no size
+  threshold and the default gray instead of throwing. Log with a `[image-hider]` prefix only in dev
   (dev = manifest has no `update_url`, i.e. loaded unpacked).
 
 ## 9. Acceptance criteria (automated where possible)
@@ -241,6 +243,9 @@ with a stopped SW. B (`insertCSS` on navigation) has the same SW latency and nee
 - With a size threshold (4.1), targets at or under it can be painted gray (and small playing videos paused) for a
   moment when hiding starts or a hidden page loads, until the first scan reaches them. Large targets never show.
 - A `::before`/`::after` that changes size while its element keeps its size is re-measured only at the next rescan.
+- After the extension files change on disk without the extension being reloaded, the old service worker can keep
+  running (seen in Chromium 159 even across a browser restart). Pages then hide with the default gray and no size
+  threshold, and new behaviour such as remembered sites does not apply until the extension is reloaded (section 8).
 
 ## 12. Chrome Web Store release
 - Developer account registered, one-time fee paid.

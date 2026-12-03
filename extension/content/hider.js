@@ -71,7 +71,23 @@
   const boot = globalThis.__imageHiderBoot;
   delete globalThis.__imageHiderBoot;
 
-  const lib = globalThis.__imageHider;
+  const lib = (globalThis.__imageHider ??= {});
+  // Version skew: a content file list from another version (a registration not yet reconciled, or an old service
+  // worker still running after the files changed on disk) can leave out a lib this file needs. Fall back instead of
+  // throwing (SPEC 8): no size threshold and the default gray, so hiding still works.
+  lib.size ??= {
+    KEY: 'minSize',
+    DEFAULT: Object.freeze({ width: 0, height: 0 }),
+    normalize: () => ({ width: 0, height: 0 }),
+    isActive: () => false,
+    isLarge: () => true,
+  };
+  lib.gray ??= {
+    KEY: 'grayColor',
+    DEFAULT: '#808080',
+    normalize: () => '#808080',
+    invertAmount: () => '0.5029',
+  };
   let destroyed = false;
   /** Non-null while hidden. */
   let session = null;
