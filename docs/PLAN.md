@@ -158,6 +158,20 @@ E2E runs on the bundled Chromium only, so 102 itself will be doc-verified, not e
     | Click on loaded page | 4 | 11.4 ms | 26.2 ms | 69.7 ms | 0 |
     | Reload while hidden | 11 | 11.1 ms | 49.8 ms | 214 ms after DOMContentLoaded (incl. window-load rescan) | 0 |
 
+- 2026-12-03, owner request: gray shade setting and remembered sites (SPEC 4.2, 3.5).
+  - Shade: only grays. The gray filter (`brightness(0) invert(x)`) can only produce grays; arbitrary colours would need
+    a different technique per target (for example `object-position` for replaced elements, nothing exact for SVG
+    `<image>` or iframes). Amount `(level + 0.25) / 255` is exact in Chromium 159 for the levels tested (0x20, 0x40, 0x80).
+    The shade is baked into the main sheet text and swapped with `replaceSync`; a custom property would need a
+    declaration the page could override.
+  - Remembered sites: per hostname in `storage.local`, only with site access (the registered script is the only thing
+    that can hide a newly opened page without a click, and no new permission was wanted). Tri-state session key
+    (`true` / `false` / absent) keeps criterion 4: a tab decides once per hostname from the remembered site, then
+    keeps its own state. The SW decides under a short per-tab `image-hider-state-<id>` lock, separate from the toggle
+    lock that is held while a permission prompt is open. Incognito never writes `storage.local` (spanning mode would
+    otherwise persist incognito hostnames to disk).
+  - Environment: `npm run test:e2e` now runs from the agent's Bash (29 tests, 27 pass, 2 probes skipped).
+
 ### B.5 Follow-ups (owner actions, no design questions open)
 - Done 2026-12-01 (owner-approved): SPEC.md and CLAUDE.md updated with every B resolution; README.md skeleton created with the owner-intro markers and `TODO` placeholders.
 - Before Phase 6: owner writes the intro text inside the markers (B32), and chooses a license.

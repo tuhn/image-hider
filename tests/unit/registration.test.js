@@ -26,6 +26,7 @@ test('content files exist, classic lib scripts and CSS text first, hider.js last
     'lib/media-hosts.js',
     'lib/css-image.js',
     'lib/size-threshold.js',
+    'lib/gray.js',
     'content/hider-css.js',
     'content/hider.js',
   ]);

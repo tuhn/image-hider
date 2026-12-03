@@ -1,5 +1,6 @@
 // Image Hider content script (classic script). Behaviour: docs/SPEC.md sections 4 and 5.
-// Needs lib/media-hosts.js, lib/css-image.js, lib/size-threshold.js and content/hider-css.js first (globalThis.__imageHider).
+// Needs lib/media-hosts.js, lib/css-image.js, lib/size-threshold.js, lib/gray.js and content/hider-css.js first
+// (globalThis.__imageHider).
 //
 // Two ways in:
 // - registered at document_start (approach C, SPEC 5): apply synchronously, then `hello`; restore if the SW says shown.
@@ -9,7 +10,8 @@
 // a JS scan marks elements whose CSS background is an image (`data-ih-bg*`) and media iframes (`data-ih-frame`);
 // playing videos are paused and marked (`data-ih-paused`). Until the first full scan ends, a blanket sheet keeps
 // every background image unpainted. With a size threshold (SPEC 4.1), a ResizeObserver marks targets at or under it
-// `data-ih-small*`, which the stylesheet leaves alone. Restore removes all of it.
+// `data-ih-small*`, which the stylesheet leaves alone. The gray shade (SPEC 4.2) is baked into the main sheet's text
+// and replaced in place when the setting changes. Restore removes all of it.
 (() => {
   const ATTR = 'data-image-hider';
   const INSTANCE = '__imageHiderInstance';
@@ -76,12 +78,14 @@
   /** SPEC 4.1, from chrome.storage.local. Until it is read, no threshold: everything is hidden. */
   let threshold = lib.size.DEFAULT;
   const sized = () => lib.size.isActive(threshold);
+  /** SPEC 4.2, from chrome.storage.local. Until it is read, the default gray. */
+  let gray = lib.gray.DEFAULT;
 
   let mainSheet;
   let blanketSheet;
   try {
     mainSheet = new CSSStyleSheet();
-    mainSheet.replaceSync(lib.css.main);
+    mainSheet.replaceSync(lib.css.main(gray));
     blanketSheet = new CSSStyleSheet();
     blanketSheet.replaceSync(lib.css.blanket);
   } catch (err) {
@@ -302,19 +306,37 @@
     if (session && !destroyed) resetSizing(session);
   }
 
+  // ---- gray shade (SPEC 4.2) ----
+
+  /** The adopted sheet is shared by every tree, so replacing its text recolours the whole page at once. */
+  function setGray(value) {
+    const g = lib.gray.normalize(value);
+    if (g === gray) return;
+    gray = g;
+    mainSheet?.replaceSync(lib.css.main(gray));
+  }
+
+  // ---- settings (chrome.storage.local) ----
+
   const onStorageChanged = guard((changes, area) => {
-    if (area === 'local' && lib.size.KEY in changes) setThreshold(changes[lib.size.KEY].newValue);
+    if (area !== 'local' || destroyed) return;
+    if (lib.size.KEY in changes) setThreshold(changes[lib.size.KEY].newValue);
+    if (lib.gray.KEY in changes) setGray(changes[lib.gray.KEY].newValue);
   });
 
-  function loadThreshold() {
+  function loadSettings() {
     try {
       chrome.storage.onChanged.addListener(onStorageChanged);
-      chrome.storage.local.get(lib.size.KEY).then(
-        guard((items) => !destroyed && setThreshold(items[lib.size.KEY])),
-        guard((err) => log('reading the size threshold failed', err)),
+      chrome.storage.local.get([lib.size.KEY, lib.gray.KEY]).then(
+        guard((items) => {
+          if (destroyed) return;
+          setGray(items[lib.gray.KEY]);
+          setThreshold(items[lib.size.KEY]);
+        }),
+        guard((err) => log('reading settings failed', err)),
       );
     } catch (err) {
-      log('size threshold unavailable', err); // orphaned runtime: hide everything
+      log('settings unavailable', err); // orphaned runtime: hide everything, default gray
     }
   }
 
@@ -569,7 +591,7 @@
   try {
     chrome.runtime.onMessage.addListener(onMessage);
     addEventListener('pageshow', onPageShow, true);
-    loadThreshold();
+    loadSettings();
     apply();
     if (!boot?.hidden) hello();
   } catch (err) {

@@ -1,6 +1,6 @@
 # Image Hider (Chrome extension, Manifest V3)
 
-Toolbar-click toggle that paints every image on the current tab solid gray (`#808080`), keeping layout intact.
+Toolbar-click toggle that paints every image on the current tab solid gray (`#808080` by default), keeping layout intact.
 `docs/SPEC.md` is the source of truth for behaviour. If code and SPEC disagree, stop and ask.
 
 ## Commands
@@ -17,7 +17,7 @@ Toolbar-click toggle that paints every image on the current tab solid gray (`#80
   - `manifest.json`, `background.js` (service worker, ES module)
   - `content/hider.js`, `content/hider-css.js` (CSS text for the adopted stylesheet)
   - `lib/` pure logic shared with tests. SW-only files are ES modules (state keys, URL checks, origins).
-    Files the content script needs (media-host allowlist, CSS image parsing) are classic scripts that set
+    Files the content script needs (media-host allowlist, CSS image parsing, size threshold, gray shade) are classic scripts that set
     `globalThis.__imageHider`, listed before `hider.js` in the registration; tests import them for side effects.
   - `icons/`
 - `tests/unit`, `tests/e2e`, `tests/fixtures/*.html`
@@ -30,7 +30,8 @@ Toolbar-click toggle that paints every image on the current tab solid gray (`#80
 ## Hard rules
 - Vanilla JS (ES2022), no bundler, no runtime dependencies. devDependencies only for tests/lint/packaging.
 - No remote code, no eval, no network requests from the extension (CWS policy).
-- Service worker is ephemeral: no module-level state. Persist in `chrome.storage.session`.
+- Service worker is ephemeral: no module-level state. Persist per-tab state in `chrome.storage.session`; settings and
+  remembered sites in `chrome.storage.local` (never write it from incognito tabs, SPEC 3.5).
 - Register all SW event listeners synchronously at top level.
 - Permissions are fixed by SPEC "Permissions". Adding any permission needs my approval first.
 - Hiding must never change an element's box size or position. Never modify `src`, `srcset`, `poster` or inline styles; use `data-ih-*` attributes + the adopted stylesheet.

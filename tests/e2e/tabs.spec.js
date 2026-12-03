@@ -33,7 +33,7 @@ test('criterion 4: two tabs on the same hostname are independent', async ({ cont
   await expect.poll(() => hider.badge(tab1)).toEqual(SHOWN);
   expect(await hider.attr(page)).toBeNull();
   expect(await hider.attr(page2)).toBe('on');
-  expect(await hider.store()).toEqual({ [`${tab2}|a.test`]: true });
+  expect(await hider.store()).toEqual({ [`${tab1}|a.test`]: false, [`${tab2}|a.test`]: true });
 });
 
 test('criterion 5: closing a tab removes its keys', async ({ context, page, hider }) => {

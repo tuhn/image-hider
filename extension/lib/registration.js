@@ -7,6 +7,7 @@ export const CONTENT_FILES = [
   'lib/media-hosts.js',
   'lib/css-image.js',
   'lib/size-threshold.js',
+  'lib/gray.js',
   'content/hider-css.js',
   'content/hider.js',
 ];

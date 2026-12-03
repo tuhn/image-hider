@@ -39,7 +39,8 @@ test('criterion 3: reload keeps hidden, other hostname shown, returning hides ag
 
   await gotoShown(page, hider, B);
   await expect.poll(() => hider.badge(tabId)).toEqual(SHOWN);
-  expect(await hider.store()).toEqual({ [`${tabId}|a.test`]: true });
+  // b.test was decided on its first document in this tab: shown (SPEC 3.5).
+  expect(await hider.store()).toEqual({ [`${tabId}|a.test`]: true, [`${tabId}|b.test`]: false });
 
   await page.goto(A);
   await expect.poll(() => hider.badge(tabId)).toEqual(HIDDEN_A);
@@ -53,7 +54,7 @@ test('criterion 3: reload keeps hidden, other hostname shown, returning hides ag
   await expect.poll(() => hider.badge(tabId)).toEqual(HIDDEN_A);
 });
 
-test('OFF removes state, restores the page, resets the title (SPEC 3.2)', async ({ page, hider }) => {
+test('OFF stores shown, restores the page, resets the title (SPEC 3.2)', async ({ page, hider }) => {
   await gotoShown(page, hider, A);
   const tabId = await hider.tabId(page);
   await hider.click(page);
@@ -62,7 +63,7 @@ test('OFF removes state, restores the page, resets the title (SPEC 3.2)', async 
   await hider.click(page);
   await expect.poll(() => hider.badge(tabId)).toEqual(SHOWN);
   expect(await hider.attr(page)).toBeNull();
-  expect(await hider.store()).toEqual({});
+  expect(await hider.store()).toEqual({ [`${tabId}|a.test`]: false });
   const origins = (await hider.sw.evaluate(() => chrome.permissions.getAll())).origins;
   expect(origins).toEqual(expect.arrayContaining(['http://*.test/*', 'https://*.test/*'])); // not revoked
 
@@ -80,19 +81,22 @@ test('denied: page-only marker, page-only title, OFF without a prompt, reload re
   await hider.click(page);
   await expect.poll(() => hider.badge(tabId)).toEqual(PAGE_ONLY);
   expect(await hider.attr(page)).toBe('on');
-  expect(await hider.store()).toEqual({ [`page-only|${tabId}`]: true });
+  // The test copy grants *.test, so the page load already stored "shown" for a.test (SPEC 3.5).
+  const shownA = { [`${tabId}|a.test`]: false };
+  expect(await hider.store()).toEqual({ ...shownA, [`page-only|${tabId}`]: true });
 
   await hider.click(page);
   await expect.poll(() => hider.badge(tabId)).toEqual(SHOWN);
   expect(await hider.attr(page)).toBeNull();
-  expect(await hider.store()).toEqual({});
+  expect(await hider.store()).toEqual(shownA);
 
   await hider.click(page);
   await expect.poll(() => hider.badge(tabId)).toEqual(PAGE_ONLY);
   await page.reload();
   await expect.poll(() => hider.attr(page)).toBeNull();
-  await expect.poll(() => hider.store()).toEqual({});
+  await expect.poll(() => hider.store()).toEqual(shownA);
   await expect.poll(() => hider.badge(tabId)).toEqual(SHOWN);
+  expect(await hider.sw.evaluate(() => chrome.storage.local.get(null)), 'page-only is never remembered').toEqual({});
 });
 
 test('rejected request counts as denied', async ({ page, hider }) => {
@@ -103,7 +107,7 @@ test('rejected request counts as denied', async ({ page, hider }) => {
   });
   await hider.click(page);
   await expect.poll(() => hider.badge(tabId)).toEqual(PAGE_ONLY);
-  expect(await hider.store()).toEqual({ [`page-only|${tabId}`]: true });
+  expect(await hider.store()).toEqual({ [`${tabId}|a.test`]: false, [`page-only|${tabId}`]: true });
 });
 
 test('click after the service worker was stopped still toggles from stored state', async ({ page, hider }) => {

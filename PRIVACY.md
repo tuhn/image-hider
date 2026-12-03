@@ -14,10 +14,14 @@ None. The extension contains no code that sends requests to any server, loads no
 
 ## What is kept on your computer
 
-To remember which tabs have images hidden, the extension keeps entries in Chrome's session storage (`chrome.storage.session`). Each entry is a tab number with either a website hostname (for example `12|example.com`) or a "this page only" marker (`page-only|12`).
+To remember which tabs have images hidden or shown, the extension keeps entries in Chrome's session storage (`chrome.storage.session`). Each entry is a tab number with either a website hostname (for example `12|example.com`) or a "this page only" marker (`page-only|12`).
 This storage stays in memory on your computer, is never synced, and Chrome deletes it when the browser closes or the extension is reloaded, updated or disabled. The extension also removes a tab's entries when the tab is closed.
 
-The one setting on the options page, the minimum image size to hide (two numbers, width and height in pixels), is kept in Chrome's local storage (`chrome.storage.local`) on your computer. It is never synced and is removed when you uninstall the extension.
+So that a website you left with images hidden is hidden again the next time you open it, the extension keeps the hostname of each such website (for example `hidden-site|example.com`) in Chrome's local storage (`chrome.storage.local`) on your computer. A hostname is removed when you turn hiding off on that website or remove the extension's access to it. Nothing is added or removed from incognito windows.
+
+The settings on the options page, the minimum image size to hide (two numbers, width and height in pixels) and the gray shade (a color code such as `#808080`), are kept in local storage too.
+
+Local storage is never synced and is removed when you uninstall the extension.
 
 ## Site access
 

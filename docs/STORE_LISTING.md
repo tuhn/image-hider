@@ -30,10 +30,11 @@ What gets hidden:
 What stays visible: text, gradients, maps, forms, and other embedded frames.
 
 To keep icons and thumbnails visible, set a minimum size in the extension's options: only images wider and taller
-than it are hidden.
+than it are hidden. The options also let you pick the shade of gray, from black to white.
 
 Hiding applies to the tab and website you clicked on. It stays on when you reload or move between pages of the same
-website in that tab, and turns off when you go to a different website, close the tab, or restart the browser.
+website in that tab. Each website remembers your last click: if you left images hidden there, they are hidden again
+when you open it in a new tab or after restarting the browser. Turning hiding off forgets it.
 
 The first time you use it on a website, Chrome asks for access to that site. If you decline, images are hidden on the
 current page only until it reloads.
@@ -69,7 +70,7 @@ Image Hider has one purpose: when the user clicks its toolbar icon, it covers th
 
 | Permission | Justification |
 |---|---|
-| `storage` | Remembers, in session storage that is cleared when the browser closes, which tab and website the user turned hiding on for, so it stays on across reloads in that tab. Also keeps the one setting (minimum image size to hide) in local storage on the user's computer. |
+| `storage` | Remembers, in session storage that is cleared when the browser closes, which tab and website the user turned hiding on for, so it stays on across reloads in that tab. Keeps in local storage on the user's computer the hostnames of websites the user last left hidden, so they are hidden again when opened, and the settings (minimum image size, gray shade). |
 | `scripting` | Injects the script that paints images gray into the page the user clicked on, and registers it for websites the user granted so hiding is re-applied on reload. |
 | `activeTab` | Hides images on the current page after the user clicks the icon, even when the user declines access to the whole website. |
 | Host permissions (optional, `http://*/*` and `https://*/*`) | Requested for one website at a time, only when the user clicks the icon there, so hiding can be applied again automatically when pages of that website load. |

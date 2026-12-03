@@ -5,10 +5,12 @@
 <title>Image Hider options</title>
 <style>
   body { margin: 0; padding: 16px 20px; font: 14px/1.5 system-ui, sans-serif; color: #202124; min-width: 360px; }
-  fieldset { border: 0; margin: 0; padding: 0; }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; }
   legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
   .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
   input { width: 6em; font: inherit; padding: 2px 4px; }
+  input[type="range"] { width: 12em; padding: 0; }
+  #gray-swatch { width: 2.5em; height: 1.5em; border: 1px solid #9aa0a6; border-radius: 3px; background: #808080; }
   p { margin: 4px 0; color: #5f6368; }
   #status { min-height: 1.5em; color: #188038; }
   @media (prefers-color-scheme: dark) {
@@ -32,9 +34,22 @@
     </div>
     <p>0 and 0 hides every image. Changes apply right away to tabs with images hidden.</p>
   </fieldset>
+  <fieldset id="gray">
+    <legend>Gray shade</legend>
+    <p>The gray that hidden images are painted with, from black to white.</p>
+    <div class="row">
+      <label for="gray-level">Shade</label>
+      <input id="gray-level" name="grayLevel" type="range" min="0" max="255" step="1">
+      <label for="gray-hex">Color code</label>
+      <input id="gray-hex" name="grayHex" type="text" maxlength="7" spellcheck="false" autocomplete="off" required>
+      <span id="gray-swatch" aria-hidden="true"></span>
+    </div>
+    <p>Only grays: <code>#rrggbb</code> or <code>#rgb</code> with three equal parts, for example <code>#808080</code> (the default) or <code>#444</code>.</p>
+  </fieldset>
   <div id="status" role="status" aria-live="polite"></div>
 </form>
 <script src="../lib/size-threshold.js"></script>
+<script src="../lib/gray.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

@@ -28,8 +28,10 @@ No build step or `npm install` is needed to use it.
 - The first time on each website, Chrome asks for access to that site. If you deny it, images are hidden on the current page only and come back when you reload.
 - The badge shows `ON` while images are hidden, and `-` for two seconds on pages where the extension cannot run (for example `chrome://` pages and the Chrome Web Store).
 - Hiding stays on when you reload or move between pages of the same website in that tab.
-- It resets when you go to a different website, close the tab, restart the browser, or reload or update the extension.
+- Each website remembers your last click: if images were hidden there last time, they are hidden again when you open it in a new tab, come back to it later, or restart the browser. Turning hiding off forgets it. Tabs that are already open keep their own choice.
+- What resets: closing a tab, restarting the browser, or reloading or updating the extension clears each tab's own choice; websites remembered as hidden are hidden again, all others start shown. Incognito windows follow the remembered websites but do not change them.
 - To keep small images such as icons and thumbnails visible, right-click the icon and choose **Options**, then set a minimum size: only images wider and taller than it, as shown on the page, are hidden. `0` and `0` (the default) hides every image. Changes apply right away.
+- On the same options page you can choose the shade of gray, from black to white, with the slider or a gray color code such as `#808080` (the default) or `#444`.
 
 ## What gets hidden
 
@@ -59,7 +61,7 @@ Full list: [SPEC section 11](docs/SPEC.md#11-known-limitations-v1-accepted).
 |---|---|
 | `activeTab` | Lets a toolbar click reach the current tab, so the page you are on can be hidden even if you deny site access. |
 | `scripting` | Runs the code that paints images gray, and sets it to run again when you reload a site you allowed. |
-| `storage` | Remembers which tabs and websites you turned hiding on for, in session storage that the browser clears on exit, and keeps the minimum-size setting on your computer. |
+| `storage` | Remembers which tabs you turned hiding on for (session storage, cleared on exit), and keeps the websites you last left hidden and your settings (minimum size, gray shade) on your computer. |
 | Optional access to `http://*/*` and `https://*/*` | Asked for one website at a time on your first click there, so hiding survives reloads; never requested for all sites at once. |
 
 ## Development
@@ -94,7 +96,7 @@ docs/        SPEC.md (behaviour), PLAN.md (design notes), STORE_LISTING.md, img/
 PRIVACY.md   privacy policy
 ```
 
-After a code change, open `chrome://extensions` and click the reload arrow on the Image Hider card, then reload any tab you are testing in. Reloading the extension resets every tab to shown.
+After a code change, open `chrome://extensions` and click the reload arrow on the Image Hider card, then reload any tab you are testing in. Reloading the extension resets every tab to shown, except websites remembered as hidden.
 
 ## Release
 
@@ -112,7 +114,7 @@ Regenerates the store screenshot and promo tile in `docs/img/`. Listing text, pe
 
 ## Privacy
 
-Image Hider collects no data and makes no network requests. It only remembers which tab and website you turned hiding on for, in Chrome's session storage on your computer, which is cleared when the browser closes, and keeps your minimum-size setting in Chrome's local storage on your computer. Full policy: [PRIVACY.md](PRIVACY.md).
+Image Hider collects no data and makes no network requests. It only remembers which tab and website you turned hiding on for, in Chrome's session storage on your computer, which is cleared when the browser closes, and keeps the names of websites you last left hidden and your settings (minimum size, gray shade) in Chrome's local storage on your computer. Full policy: [PRIVACY.md](PRIVACY.md).
 
 ## License
 

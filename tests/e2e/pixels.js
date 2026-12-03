@@ -23,19 +23,22 @@ function* pixelsIn(img, rect, inset) {
   }
 }
 
-/** Share of pixels in rect (inset to skip anti-aliased edges) that are #808080 +-1 per channel. */
-export function grayShare(img, rect, inset = 2) {
+/**
+ * Share of pixels in rect (inset to skip anti-aliased edges) that are the gray `level` (default 128 = #808080)
+ * +-1 per channel.
+ */
+export function grayShare(img, rect, inset = 2, level = GRAY) {
   let total = 0;
   let gray = 0;
   for (const px of pixelsIn(img, rect, inset)) {
     total++;
-    if (px.every((c) => Math.abs(c - GRAY) <= 1)) gray++;
+    if (px.every((c) => Math.abs(c - level) <= 1)) gray++;
   }
   if (!total) throw new Error(`empty region ${JSON.stringify(rect)}`);
   return gray / total;
 }
 
-export const isGray = (img, rect, inset) => grayShare(img, rect, inset) === 1;
+export const isGray = (img, rect, inset, level) => grayShare(img, rect, inset, level) === 1;
 
 /** Pixels that differ between two screenshots in rect (whole image when rect is omitted). */
 export function diffCount(a, b, rect) {
